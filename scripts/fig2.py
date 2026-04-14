@@ -6,14 +6,9 @@ from matplotlib.gridspec import GridSpecFromSubplotSpec
 import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
-from scipy.stats import zscore
-import numpy as np
 import matplotlib as mpl
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib.colors import to_rgb
-from matplotlib.colors import LinearSegmentedColormap
-from sklearn.cluster import KMeans
-import matplotlib.patches as mpatches
 from pathlib import Path
 
 
