@@ -6,11 +6,15 @@ from matplotlib.gridspec import GridSpecFromSubplotSpec
 import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+from scipy.stats import zscore
+import numpy as np
 import matplotlib as mpl
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib.colors import to_rgb
+from matplotlib.colors import LinearSegmentedColormap
+from sklearn.cluster import KMeans
+import matplotlib.patches as mpatches
 from pathlib import Path
-
 
 fig = plt.figure(figsize=(12, 8), constrained_layout=True)
 gs = fig.add_gridspec(nrows=2, ncols=6)
@@ -64,7 +68,7 @@ ax[0].set_ylabel("")
 ax[0].tick_params(left=False, bottom=False)
 ax[0].set_title("Fragment sizes (bp)")
 df = pd.read_csv(
-    'data/immgen/fragsize.tsv',
+    'data/immgen/qc/fragsize.tsv',
     sep='\t',
     index_col=None,
     comment='#'
@@ -129,7 +133,7 @@ for ax_i, sample, color in zip(inner_axes, samples, pal):
 ax[1].set_title("FRiP scores")
 pal = sns.cubehelix_palette(10, rot=-.25, light=.7)
 df = pd.read_csv(
-    'data/immgen/fripscores.txt',
+    'data//immgen/qc/fripscores.txt',
     sep='\t',
     index_col=None,
     header=None,
@@ -153,7 +157,7 @@ ax[1].set_xticklabels(new_labels)
 ax[2].set_title("PCA")
 
 counts = pd.read_csv(
-    'data/immgen/counts.tsv',
+    'data/immgen/peakset/counts.tsv',
     sep='\t'
 )
 counts = counts.drop(columns=['#chr', 'start', 'end'])
@@ -194,7 +198,7 @@ lfc_cutoff = 1
 gr1 = list(compentry.keys())[0]
 gr2 = list(compentry.keys())[1]
 pal = sns.cubehelix_palette(10, rot=-0.25, light=0.7)
-df = pd.read_csv('data/immgen/preT_vs_T_diffacc_edgeR.tsv', sep="\t", header=0)
+df = pd.read_csv('data/immgen/twogroup/preT_vs_T/preT_vs_T_diffacc_edgeR.tsv', sep="\t", header=0)
 sig_mask = (df["FDR"] < fdr_cutoff) & (np.abs(df["logFC"]) > lfc_cutoff)
 df["sig"] = sig_mask.map({True: "S", False: "NS"})
 upc = int((sig_mask & (df["logFC"] > lfc_cutoff)).sum())
@@ -237,10 +241,10 @@ ax[3].legend_.remove()
 
 ########################################## MAplot ###############################################################
 
-lrt = pd.read_csv('data/immgen/celltype_lrt_lrt_edgeR.tsv', sep='\t')
+lrt = pd.read_csv('data/immgen/lrt/celltype_lrt/celltype_lrt_lrt_edgeR.tsv', sep='\t')
 lrt = lrt[lrt['FDR'] < 1e-10]
 peaks = lrt['peak_id']
-counts = pd.read_csv('data/immgen/counts.tsv', sep='\t')
+counts = pd.read_csv('data/immgen/peakset/counts.tsv', sep='\t')
 counts.index = counts['#chr'].astype(str) + '|' + counts['start'].astype(str) + '|' + counts['end'].astype(str)
 counts = counts.drop(columns=['#chr', 'start', 'end'])
 libsize = counts.sum(axis=0)
@@ -288,6 +292,6 @@ for i, label in enumerate(['A', 'B', 'C', 'D', 'E']):
         ha='left'
     )
 
-Path('results/').mkdir(exist_ok=True)
+Path('results').mkdir(exist_ok=True)
 fig.savefig('results/fig2.png', dpi=300)
 fig.savefig('results/fig2.pdf', dpi=300)
