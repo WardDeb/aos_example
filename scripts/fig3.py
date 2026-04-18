@@ -14,6 +14,7 @@ from matplotlib.colors import to_rgb
 from matplotlib.colors import LinearSegmentedColormap
 from sklearn.cluster import KMeans
 import matplotlib.patches as mpatches
+from pathlib import Path
 
 fig = plt.figure(figsize=(14, 10), constrained_layout=True)
 gs = fig.add_gridspec(nrows=8, ncols=4)
@@ -98,7 +99,7 @@ _ax = ax0
 _ax.set_title("FRiP scores")
 pal = sns.cubehelix_palette(10, rot=-.25, light=.7)
 df = pd.read_csv(
-    'data/cele/qc/fripscores.txt',
+    'data/cele/fripscores.txt',
     sep='\t',
     index_col=None,
     header=None,
@@ -139,7 +140,7 @@ _ax = ax2
 _ax.set_title("PCA")
 
 counts = pd.read_csv(
-    'data/cele/peakset/counts.tsv',
+    'data/cele/counts.tsv',
     sep='\t'
 )
 counts = counts.drop(columns=['#chr', 'start', 'end'])
@@ -194,17 +195,17 @@ _ax.set_ylim(-2.5, 2.5)
 _ax.set_title('GP time')
 _ax.set_ylabel('Z score mean pred. acc.')
 gp_res_ktable = pd.read_csv(
-    'data/cele/gp/time_gp/time_gp_k_table.tsv',
+    'data/cele/time_gp_k_table.tsv',
     sep='\t',
     index_col=0
 )
 gp_res_pred = pd.read_csv(
-    'data/cele/gp/time_gp/time_gp_acc_pred.tsv',
+    'data/cele/time_gp_acc_pred.tsv',
     sep='\t',
     index_col=0
 )
 gp_res_pred_sd = pd.read_csv(
-    'data/cele/gp/time_gp/time_gp_acc_pred_std.tsv',
+    'data/cele/time_gp_acc_pred_std.tsv',
     sep='\t',
     index_col=0
 )
@@ -241,7 +242,7 @@ for _k in sorted(gp_res_ktable['k'].unique()):
 _ax.set_xticklabels([f"{int(float(i.get_text()))}h" for i in _ax.get_xticklabels()])
 ######################################################## TIME GP ########################################################
 gp_res = pd.read_csv(
-    'data/cele/gp/time_gp/time_gp_gp_results.tsv',
+    'data/cele/time_gp_gp_results.tsv',
     sep='\t',
     index_col=0
 )
@@ -259,7 +260,7 @@ _ax.set_xlabel("p-value")
 ###################################################### fit vs real #######################################################
 _ax=ax[6]
 specpeak = 'III|13018672|13019104'
-norm_counts = pd.read_table('data/cele/gp/time_gp/time_gp_counts_norm.tsv', sep='\t', index_col=0)
+norm_counts = pd.read_table('data/cele/time_gp_counts_norm.tsv', sep='\t', index_col=0)
 peak = pd.DataFrame(norm_counts.loc[specpeak])
 peak.columns=['Accessibility']
 peak['Group'] = ['Auxin' if 'Auxin' in i else 'EtOH' for i in peak.index]
@@ -410,6 +411,6 @@ fig.text(pos4.x0, pos4.y1 + 0.05, 'D', fontsize=title_font, fontweight='bold', v
 fig.text(pos6.x0 - 0.05, pos6.y1, 'F', fontsize=title_font, fontweight='bold', va='top', ha='left')
 fig.text(pos8.x0 - 0.05, pos8.y1-0.04, 'H', fontsize=title_font, fontweight='bold', va='top', ha='left')
 
-Path('results').mkdir(exist_ok=True))
+Path('results').mkdir(exist_ok=True)
 fig.savefig('results/fig3.png', dpi=300)
 fig.savefig('results/fig3.pdf', dpi=300)
