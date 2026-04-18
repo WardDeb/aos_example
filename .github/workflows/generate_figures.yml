@@ -13,4 +13,4 @@ jobs:
         with:
           cache: true
       - name: run task
-        run: pixi run python scripts/${{ matrix.task }}.py
+        run: pixi run python scripts/${{ matrix.task }}
