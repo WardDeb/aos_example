@@ -82,22 +82,22 @@ def read_benchmarks(_path):
 
 fig ,axs = plt.subplots(figsize=(12,8), nrows=2, ncols=2, constrained_layout=True)
 palette = {
-            1: '#ff7f0e',
-                2: '#2ca02c',
-                    3: '#2ca02c',
-                    }
+    1: '#ff7f0e',
+    2: '#2ca02c',
+    3: '#2ca02c',
+}
 
-immgen_benchmarks = read_benchmarks('/data/manke/deboutte/aos/benchmark/immgen/benchmarks/')
+immgen_benchmarks = read_benchmarks('data/benchmarks/immgen')
 
 ax=axs[0,0]
 sns.barplot(
-            data=immgen_benchmarks,
-                x='rule_name',
-                    hue='section',
-                        y='runtime',
-                            ax=ax,
-                                palette=palette
-                                )
+    data=immgen_benchmarks,
+    x='rule_name',
+    hue='section',
+    y='runtime',
+    ax=ax,
+    palette=palette
+)
 ax.set_yscale("log")
 ax.set_xticklabels([])
 ax.set_xlabel("")
@@ -120,17 +120,17 @@ ax.set_ylabel("log(MiB)")
 ax.get_legend().remove()
 ax.set_title("")
 # CELE
-cele_benchmarks = read_benchmarks('/data/manke/deboutte/aos/benchmark/cele/benchmarks/')
+cele_benchmarks = read_benchmarks('data/benchmarks/cele')
 
 ax=axs[1,0]
 sns.barplot(
-            data=cele_benchmarks,
-                x='rule_name',
-                    hue='section',
-                        y='runtime',
-                            ax=ax,
-                                palette=palette
-                                )
+    data=cele_benchmarks,
+    x='rule_name',
+    hue='section',
+    y='runtime',
+    ax=ax,
+    palette=palette
+)
 ax.set_yscale("log")
 ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
 ax.set_xlabel("")
