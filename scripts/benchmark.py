@@ -121,7 +121,7 @@ ax.set_xticklabels([])
 ax.set_xlabel("")
 ax.set_ylabel("MiB")
 ax.get_legend().remove()
-ax.set_title("")
+ax.set_title("Memory usage")
 
 # CELE
 cele_benchmarks = read_benchmarks('data/benchmarks/cele')
@@ -141,7 +141,6 @@ ax.set_xlabel("")
 ax.set_ylabel("minutes")
 ax.get_legend().remove()
 ax.axhline(y=60, color='red', linestyle='--')
-ax.set_title("Memory usage")
 
 ax=axs[1,1]
 sns.barplot(
