@@ -101,24 +101,28 @@ sns.barplot(
 ax.set_yscale("log")
 ax.set_xticklabels([])
 ax.set_xlabel("")
-ax.set_ylabel("log(seconds)")
+ax.set_ylabel("minutes")
 ax.get_legend().remove()
 ax.set_title("Runtime")
+ax.axhline(y=60, color='red', linestyle='--')
+
+
 ax=axs[0,1]
 sns.barplot(
-            data=immgen_benchmarks,
-                x='rule_name',
-                    hue='section',
-                        y='memory',
-                            ax=ax,
-                                palette=palette
-                                )
+    data=immgen_benchmarks,
+    x='rule_name',
+    hue='section',
+    y='memory',
+    ax=ax,
+    palette=palette
+)
 ax.set_yscale("log")
 ax.set_xticklabels([])
 ax.set_xlabel("")
-ax.set_ylabel("log(MiB)")
+ax.set_ylabel("MiB")
 ax.get_legend().remove()
 ax.set_title("")
+
 # CELE
 cele_benchmarks = read_benchmarks('data/benchmarks/cele')
 
@@ -134,21 +138,24 @@ sns.barplot(
 ax.set_yscale("log")
 ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
 ax.set_xlabel("")
-ax.set_ylabel("Runtime (log(seconds))")
+ax.set_ylabel("minutes")
 ax.get_legend().remove()
+ax.axhline(y=60, color='red', linestyle='--')
+ax.set_title("Memory usage")
+
 ax=axs[1,1]
 sns.barplot(
-            data=cele_benchmarks,
-                x='rule_name',
-                    hue='section',
-                        y='memory',
-                            ax=ax,
-                                palette=palette
-                                )
+    data=cele_benchmarks,
+    x='rule_name',
+    hue='section',
+    y='memory',
+    ax=ax,
+    palette=palette
+)
 ax.set_yscale("log")
 ax.set_xticklabels(ax.get_xticklabels(), rotation=90)
 ax.set_xlabel("")
-ax.set_ylabel("Memory usage")
+ax.set_ylabel("MiB")
 ax.get_legend().remove()
 
 Path("results/").mkdir(exist_ok=True)
