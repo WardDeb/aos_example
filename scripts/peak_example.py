@@ -3,8 +3,8 @@ import matplotlib.image as mpimg
 from pathlib import Path
 
 # Load images
-img1 = mpimg.imread("data/immgen/tracks_immgen_12-39018000-39023000.png")
-img2 = mpimg.imread("data/immgen/tracks_immgen_13-93207000-93212000.png")
+img1 = mpimg.imread("data/immgen/tracks_immgen_12-107880350-107980000.png")
+img2 = mpimg.imread("data/immgen/tracks_immgen_18-88880000-88950000.png")
 
 # Create figure with 2 rows
 fig, axes = plt.subplots(2, 1, figsize=(8, 10), constrained_layout=True)
