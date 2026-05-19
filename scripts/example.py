@@ -1,772 +1,2818 @@
-import numpy as np
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
-from matplotlib.gridspec import GridSpecFromSubplotSpec
-from scipy.stats import gaussian_kde
-from gimmemotifs.motif import read_motifs
-from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from matplotlib.colors import ListedColormap
-from scipy.ndimage import gaussian_filter1d
-from matplotlib.lines import Line2D
 from pathlib import Path
 
-Path('results').mkdir(exist_ok=True)
-MOTFILES="data/example/motifs.pfm"
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from gimmemotifs.motif import read_motifs
+from matplotlib.colors import ListedColormap
+from matplotlib.gridspec import GridSpecFromSubplotSpec
+from matplotlib.lines import Line2D
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+from scipy.ndimage import gaussian_filter1d
+from scipy.stats import gaussian_kde
 
-# QC #
+Path("results").mkdir(exist_ok=True)
+MOTFILES = "data/example/motifs.pfm"
 
-fig, ax = plt.subplots(1, 3, figsize=(15, 5), constrained_layout=True)
+# QC - plot
+if True:
+    fig, ax = plt.subplots(1, 3, figsize=(12, 4), constrained_layout=True)
 
-np.random.seed(1337)
-rng = np.random.default_rng(1337)
+    np.random.seed(1337)
+    rng = np.random.default_rng(1337)
 
-n_groups       = 5
-reps_per_group = 3
-n_fragments    = 40_000
+    n_groups = 5
+    reps_per_group = 3
+    n_fragments = 40_000
 
-############################### FRAGSIZE #######################################
+    ############################### FRAGSIZE #######################################
 
-base_centers = [70, 200, 350, 500]
-base_weights = [0.65, 0.25, 0.09, 0.01]
-base_stds    = [30,   20,   40,   40]
+    base_centers = [70, 200, 350, 500]
+    base_weights = [0.65, 0.25, 0.09, 0.01]
+    base_stds = [30, 20, 40, 40]
 
-def atac_sizes(n, group_offset=0, seed=0, flatten_prob=0.5):
-    centers = [c + group_offset for c in base_centers]
+    def atac_sizes(n, group_offset=0, seed=0, flatten_prob=0.5):
+        centers = [c + group_offset for c in base_centers]
 
-    if rng.random() < flatten_prob:
-        alpha = rng.uniform(0.2, 0.9)
-        w = (1 - alpha) * np.array(base_weights) + alpha * np.ones(4) / 4
-    else:
-        w = np.array(base_weights)
+        if rng.random() < flatten_prob:
+            alpha = rng.uniform(0.2, 0.9)
+            w = (1 - alpha) * np.array(base_weights) + alpha * np.ones(4) / 4
+        else:
+            w = np.array(base_weights)
 
-    comps = rng.choice(len(w), size=n, p=w)
-    sizes = np.array([rng.normal(centers[c], base_stds[c]) for c in comps])
-    return sizes[(sizes > 50) & (sizes < 999)].astype(int)
+        comps = rng.choice(len(w), size=n, p=w)
+        sizes = np.array([rng.normal(centers[c], base_stds[c]) for c in comps])
+        return sizes[(sizes > 50) & (sizes < 999)].astype(int)
 
-rows = []
-for g in range(n_groups):
-    for r in range(reps_per_group):
-        sizes = atac_sizes(n_fragments, group_offset=g * 3, seed=g * 10 + r)
-        for s in sizes:
-            rows.append({"sample": f"Group{g+1}_rep{r+1}", "group": f"Group{g+1}", "size": s})
+    rows = []
+    for g in range(n_groups):
+        for r in range(reps_per_group):
+            sizes = atac_sizes(n_fragments, group_offset=g * 3, seed=g * 10 + r)
+            for s in sizes:
+                rows.append(
+                    {
+                        "sample": f"Group{g + 1}_rep{r + 1}",
+                        "group": f"Group{g + 1}",
+                        "size": s,
+                    }
+                )
 
-df = pd.DataFrame(rows)
-df.sort_values("sample", inplace=True)
+    df = pd.DataFrame(rows)
+    df.sort_values("sample", inplace=True)
 
-tab10      = sns.color_palette("tab10", n_groups)
-group_pal  = {f"Group{g+1}": tab10[g] for g in range(n_groups)}
-sample_pal = {s: group_pal[s.rsplit("_", 1)[0]] for s in df["sample"].unique()}
+    tab10 = sns.color_palette("tab10", n_groups)
+    group_pal = {f"Group{g + 1}": tab10[g] for g in range(n_groups)}
+    sample_pal = {s: group_pal[s.rsplit("_", 1)[0]] for s in df["sample"].unique()}
 
+    samples_ordered = df["sample"].unique()
+    n_samples = len(samples_ordered)
 
-samples_ordered = df["sample"].unique()
-n_samples       = len(samples_ordered)
-
-gs_inner = GridSpecFromSubplotSpec(
-    n_samples, 1,
-    subplot_spec=ax[0].get_subplotspec(),
-    hspace=-0.4,
-)
-ax[0].remove()
-
-sub_axes = [fig.add_subplot(gs_inner[i]) for i in range(n_samples)]
-
-for i, (ax_i, sample) in enumerate(zip(sub_axes, samples_ordered)):
-    data  = df[df["sample"] == sample]["size"].values
-    color = sample_pal[sample]
-    x     = np.linspace(0, 1000, 500)
-    y     = gaussian_kde(data, bw_method=0.15)(x)
-
-    ax_i.fill_between(x, y, alpha=0.8, color=color)
-    ax_i.plot(x, y, color=color, linewidth=1.5)
-
-    for mult in [1, 2, 3]:
-        ax_i.axvline(147 * mult, ls="--", c="red", alpha=0.3)
-
-    ax_i.axhline(0, linewidth=2, color=color, clip_on=False)
-    ax_i.set_xlim(0, 1000)
-    ax_i.set_yticks([])
-    ax_i.set_ylabel("")
-    ax_i.set_facecolor((0, 0, 0, 0))
-    sns.despine(ax=ax_i, bottom=True, left=True)
-
-    if i == n_samples - 1:
-        ax_i.set_xlabel("fragment size (bps)")
-    else:
-        ax_i.set_xticklabels([])
-        ax_i.set_xlabel("")
-
-sub_axes[0].set_title("Fragment size distribution",
-             fontsize=18,
-             weight="bold",
-             pad=18)
-
-############################### FRAGSIZE #######################################
-ax[1].set_title("FRiP scores",
-             fontsize=18,
-             weight="bold",
-             pad=18)
-
-score_rows = []
-for g in range(n_groups):
-    for r in range(reps_per_group):
-        score = np.clip(rng.normal(0.3, 0.15), 0, 1)
-        score_rows.append({
-            "sample": f"Group{g+1}_rep{r+1}",
-            "group":  f"Group{g+1}",
-            "score":  score,
-            "color":  tab10[g],
-        })
-
-df_scores = pd.DataFrame(score_rows)
-df_scores.sort_values("score", ascending=False, inplace=True)
-
-sns.barplot(
-    data=df_scores,
-    x='sample',
-    hue='sample',
-    legend=False,
-    y='score',
-    palette=list(df_scores['color']),
-    ax=ax[1]
-)
-ax[1].set_ylabel("")
-ax[1].set_xlabel("")
-ax[1].set_xticks([])
-
-############################### PCA #######################################
-ax[2].set_title("PCA",
-             fontsize=18,
-             weight="bold",
-             pad=18)
-
-centers = [(-4, 3), (3, 4), (-3, -3), (4, -2), (0, 0)]
-spreads = [ 0.3, 1.5, 0.5, 0.3, 0.8 ]
-
-pca_rows = []
-for g, (center, spread) in enumerate(zip(centers, spreads)):
-    for r in range(reps_per_group):
-        x, y = rng.normal(center, spread)
-        pca_rows.append({
-            "sample": f"Group{g+1}_rep{r+1}",
-            "group":  f"Group{g+1}",
-            "X": x, "Y": y,
-            "color": tab10[g]
-        })
-
-df_pca = pd.DataFrame(pca_rows)
-
-sns.scatterplot(
-    data=df_pca,
-    x='X',
-    y='Y',
-    ax=ax[2],
-    color=list(df_pca['color'])
-)
-ax[2].set_xlabel("PC1")
-ax[2].set_ylabel("PC2")
-fig.savefig('results/example_qc.png', dpi=300)
-fig.savefig('results/example_qc.pdf', dpi=300)
-
-# time #
-
-x_cont = np.array([0, 1, 2, 3, 4])
-y_cont = np.array([0.35, 0.55, 0.93, 0.90, 0.62])
-y_cont_cond = np.array([0.14, 0.22, 0.27, 0.2, 0.18])
-
-x_ord = np.array([0.0, 0.8, 2.0, 2.9, 3.3, 4])
-y_ord = np.array([0.25, 0.94, 0.82, 0.48, 0.47, 0.53])
-y_ord_cond = np.array([0.1, 0.23, 0.12, 0.17, 0.21, 0.22])
-
-# CONT
-fig, axes = plt.subplots(2, 1, figsize=(6, 8), constrained_layout=True)
-
-ax = axes[0]
-ax.plot(x_cont, y_cont,color="#1f77b4",linewidth=2)
-ax.scatter(x_cont, y_cont,s=90,color="#1f77b4",zorder=3)
-ax.plot(x_cont,y_cont_cond,color="#1f77b480",linewidth=2)
-ax.scatter(x_cont, y_cont_cond,s=90,color="#1f77b480",zorder=3)
-
-for x, y in zip(x_cont, y_cont):
-    ax.vlines(x, 0, y,
-              color="0.85",
-              linestyle="--",
-              linewidth=1)
-
-ax.annotate(
-    "",
-    xy=(2.4, y_cont[2]-0.05),
-    xytext=(2.4, y_cont_cond[2]+0.05),
-    arrowprops=dict(
-        arrowstyle="<->",
-        color="#7f7f7f",
-        linewidth=1.5
+    gs_inner = GridSpecFromSubplotSpec(
+        n_samples,
+        1,
+        subplot_spec=ax[0].get_subplotspec(),
+        hspace=-0.4,
     )
-)
-ax.annotate(
-    "(2)",
-    xy=(2.45, ((y_cont[2]-0.05) + (y_cont_cond[2]+0.05))/2 ),
-    va="center",
-    color="#7f7f7f"
-)
-ax.annotate(
-    "Cond. A",
-    xy=(4.1, y_cont[-1]),
-    va="center",
-    color="#1f77b4"
-)
+    ax[0].remove()
 
-ax.annotate(
-    "(1)",
-    xy=(5.35, y_cont[-1] ),
-    va="center",
-    color="#7f7f7f"
-)
-ax.annotate(
-    "",
-    xy=(4.8, y_cont[-1]),
-    xytext=(5.3, y_cont[-1]),
-    arrowprops=dict(
-        arrowstyle="->",
-        color="#7f7f7f",
-        linewidth=1.5
+    sub_axes = [fig.add_subplot(gs_inner[i]) for i in range(n_samples)]
+
+    for i, (ax_i, sample) in enumerate(zip(sub_axes, samples_ordered)):
+        data = df[df["sample"] == sample]["size"].values
+        color = sample_pal[sample]
+        x = np.linspace(0, 1000, 500)
+        y = gaussian_kde(data, bw_method=0.15)(x)
+
+        ax_i.fill_between(x, y, alpha=0.8, color=color)
+        ax_i.plot(x, y, color=color, linewidth=1.5)
+
+        for mult in [1, 2, 3]:
+            ax_i.axvline(147 * mult, ls="--", c="red", alpha=0.3)
+
+        ax_i.axhline(0, linewidth=2, color=color, clip_on=False)
+        ax_i.set_xlim(0, 1000)
+        ax_i.set_yticks([])
+        ax_i.set_ylabel("")
+        ax_i.set_facecolor((0, 0, 0, 0))
+        sns.despine(ax=ax_i, bottom=True, left=True)
+
+        if i == n_samples - 1:
+            ax_i.set_xlabel("fragment size (bps)")
+        else:
+            ax_i.set_xticklabels([])
+            ax_i.set_xlabel("")
+
+    sub_axes[0].set_title(
+        "Fragment size distribution", fontsize=18, weight="bold", pad=18
     )
-)
 
-ax.annotate(
-    "Cond. B",
-    xy=(4.1, y_cont_cond[-1]),
-    va="center",
-    color="#1f77b480"
-)
-ax.annotate(
-    "(1)",
-    xy=(5.35, y_cont_cond[-1] ),
-    va="center",
-    color="#7f7f7f"
-)
-ax.annotate(
-    "",
-    xy=(4.8, y_cont_cond[-1]),
-    xytext=(5.3, y_cont_cond[-1]),
-    arrowprops=dict(
-        arrowstyle="->",
-        color="#7f7f7f",
-        linewidth=1.5
+    ############################### FRiP #######################################
+    ax[1].set_title("FRiP scores", fontsize=18, weight="bold", pad=18)
+
+    score_rows = []
+    for g in range(n_groups):
+        for r in range(reps_per_group):
+            score = np.clip(rng.normal(0.3, 0.15), 0, 1)
+            score_rows.append(
+                {
+                    "sample": f"Group{g + 1}_rep{r + 1}",
+                    "group": f"Group{g + 1}",
+                    "score": score,
+                    "color": tab10[g],
+                }
+            )
+
+    df_scores = pd.DataFrame(score_rows)
+    df_scores.sort_values("score", ascending=False, inplace=True)
+
+    sns.barplot(
+        data=df_scores,
+        x="sample",
+        hue="sample",
+        legend=False,
+        y="score",
+        palette=list(df_scores["color"]),
+        ax=ax[1],
     )
-)
+    ax[1].set_ylabel("")
+    ax[1].set_xlabel("")
+    ax[1].set_xticks([])
 
-ax.set_title("Continuous timepoints",
-             fontsize=18,
-             weight="bold",
-             pad=18)
+    ############################### PCA #######################################
+    ax[2].set_title("PCA", fontsize=18, weight="bold", pad=18)
 
-ax.set_xlabel("")
-ax.set_ylabel("")
+    centers = [(-4, 3), (3, 4), (-3, -3), (4, -2), (0, 0)]
+    spreads = [0.3, 1.5, 0.5, 0.3, 0.8]
 
-ax.set_xticks(x_cont)
-ax.set_xticklabels([r"$t_1$", r"$t_2$", r"$t_3$", r"$t_4$", r"$t_5$"])
-ax.set_yticks([])
-ax.set_xlim(-0.3, 6)
-ax.set_ylim(0, 1.0)
+    pca_rows = []
+    for g, (center, spread) in enumerate(zip(centers, spreads)):
+        for r in range(reps_per_group):
+            x, y = rng.normal(center, spread)
+            pca_rows.append(
+                {
+                    "sample": f"Group{g + 1}_rep{r + 1}",
+                    "group": f"Group{g + 1}",
+                    "X": x,
+                    "Y": y,
+                    "color": tab10[g],
+                }
+            )
 
+    df_pca = pd.DataFrame(pca_rows)
 
-legend_elements = [
-    Line2D([0], [0], color="#7f7f7f", linewidth=2, label="(1) Perm. test time sensitivity"),
-    Line2D([0], [0], color="#7f7f7f", linewidth=2, label="(2) Perm. test interaction"),
-]
+    sns.scatterplot(data=df_pca, x="X", y="Y", ax=ax[2], color=list(df_pca["color"]))
+    ax[2].set_xlabel("PC1")
+    ax[2].set_ylabel("PC2")
+    fig.savefig("results/example_qc.png", dpi=300)
+    fig.savefig("results/example_qc.pdf", dpi=300)
 
-ax.legend(handles=legend_elements, frameon=False, fontsize=9)
+# time - plot
+if True:
+    x_cont = np.array([0, 1, 2, 3, 4])
+    y_cont = np.array([0.35, 0.55, 0.93, 0.90, 0.62])
+    y_cont_cond = np.array([0.14, 0.22, 0.27, 0.2, 0.18])
 
-############################################################################ ORDINAL ########################################################################
-ax = axes[1]
+    x_ord = np.array([0.0, 0.8, 2.0, 2.9, 3.3, 4])
+    y_ord = np.array([0.25, 0.94, 0.82, 0.48, 0.47, 0.53])
+    y_ord_cond = np.array([0.1, 0.23, 0.12, 0.17, 0.21, 0.22])
 
-ax.plot(x_ord, y_ord,color="#7b3294",linewidth=2,linestyle=(0, (4, 3)))
-ax.scatter(x_ord, y_ord,s=90,color="#7b3294",zorder=3)
-ax.plot(x_ord, y_ord_cond,color="#7b329480",linewidth=2,linestyle=(0, (4, 3)))
-ax.scatter(x_ord, y_ord_cond,s=90,color="#7b329480",zorder=3)
+    # CONT
+    fig, axes = plt.subplots(2, 1, figsize=(6, 8), constrained_layout=True)
 
-for x, y in zip(x_ord, y_ord):
-    ax.vlines(x, 0, y,
-              color="0.85",
-              linestyle="--",
-              linewidth=1)
+    ax = axes[0]
+    ax.plot(x_cont, y_cont, color="#1f77b4", linewidth=2)
+    ax.scatter(x_cont, y_cont, s=90, color="#1f77b4", zorder=3)
+    ax.plot(x_cont, y_cont_cond, color="#1f77b480", linewidth=2)
+    ax.scatter(x_cont, y_cont_cond, s=90, color="#1f77b480", zorder=3)
 
-y_arrow = -0.10
+    for x, y in zip(x_cont, y_cont):
+        ax.vlines(x, 0, y, color="0.85", linestyle="--", linewidth=1)
 
-for i in range(len(x_ord) - 1):
     ax.annotate(
         "",
-        xy=(x_ord[i + 1], y_arrow),
-        xytext=(x_ord[i], y_arrow),
-        arrowprops=dict(
-            arrowstyle="<->",
-            color="#7b3294",
-            linewidth=1.5
-        )
+        xy=(2.4, y_cont[2] - 0.05),
+        xytext=(2.4, y_cont_cond[2] + 0.05),
+        arrowprops=dict(arrowstyle="<->", color="#7f7f7f", linewidth=1.5),
+    )
+    ax.annotate(
+        "(2)",
+        xy=(2.45, ((y_cont[2] - 0.05) + (y_cont_cond[2] + 0.05)) / 2),
+        va="center",
+        color="#7f7f7f",
+    )
+    ax.annotate("Cond. A", xy=(4.1, y_cont[-1]), va="center", color="#1f77b4")
+
+    ax.annotate("(1)", xy=(5.35, y_cont[-1]), va="center", color="#7f7f7f")
+    ax.annotate(
+        "",
+        xy=(4.8, y_cont[-1]),
+        xytext=(5.3, y_cont[-1]),
+        arrowprops=dict(arrowstyle="->", color="#7f7f7f", linewidth=1.5),
     )
 
-ax.text(np.mean(x_ord), -0.18,
+    ax.annotate("Cond. B", xy=(4.1, y_cont_cond[-1]), va="center", color="#1f77b480")
+    ax.annotate("(1)", xy=(5.35, y_cont_cond[-1]), va="center", color="#7f7f7f")
+    ax.annotate(
+        "",
+        xy=(4.8, y_cont_cond[-1]),
+        xytext=(5.3, y_cont_cond[-1]),
+        arrowprops=dict(arrowstyle="->", color="#7f7f7f", linewidth=1.5),
+    )
+
+    ax.set_title("Continuous timepoints", fontsize=18, weight="bold", pad=18)
+
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+
+    ax.set_xticks(x_cont)
+    ax.set_xticklabels([r"$t_1$", r"$t_2$", r"$t_3$", r"$t_4$", r"$t_5$"])
+    ax.set_yticks([])
+    ax.set_xlim(-0.3, 6)
+    ax.set_ylim(0, 1.0)
+
+    legend_elements = [
+        Line2D(
+            [0],
+            [0],
+            color="#7f7f7f",
+            linewidth=2,
+            label="(1) Perm. test time sensitivity",
+        ),
+        Line2D(
+            [0], [0], color="#7f7f7f", linewidth=2, label="(2) Perm. test interaction"
+        ),
+    ]
+
+    ax.legend(handles=legend_elements, frameon=False, fontsize=9)
+
+    ############################################################################ ORDINAL ########################################################################
+    ax = axes[1]
+
+    ax.plot(x_ord, y_ord, color="#7b3294", linewidth=2, linestyle=(0, (4, 3)))
+    ax.scatter(x_ord, y_ord, s=90, color="#7b3294", zorder=3)
+    ax.plot(x_ord, y_ord_cond, color="#7b329480", linewidth=2, linestyle=(0, (4, 3)))
+    ax.scatter(x_ord, y_ord_cond, s=90, color="#7b329480", zorder=3)
+
+    for x, y in zip(x_ord, y_ord):
+        ax.vlines(x, 0, y, color="0.85", linestyle="--", linewidth=1)
+
+    y_arrow = -0.10
+
+    for i in range(len(x_ord) - 1):
+        ax.annotate(
+            "",
+            xy=(x_ord[i + 1], y_arrow),
+            xytext=(x_ord[i], y_arrow),
+            arrowprops=dict(arrowstyle="<->", color="#7b3294", linewidth=1.5),
+        )
+
+    ax.text(
+        np.mean(x_ord),
+        -0.18,
         "Estimated 'pseudodistances'",
         ha="center",
         color="#7b3294",
-        fontsize=12)
-
-ax.set_title("Ordinal timepoints",
-             fontsize=18,
-             weight="bold",
-             pad=18)
-
-ax.annotate(
-    "",
-    xy=(2.4, y_ord[2]-0.2),
-    xytext=(2.4, y_ord_cond[2]+0.05),
-    arrowprops=dict(
-        arrowstyle="<->",
-        color="#7f7f7f",
-        linewidth=1.5
+        fontsize=12,
     )
-)
-ax.annotate(
-    "(2)",
-    xy=(2.45, ((y_ord[2]-0.2) + (y_ord_cond[2]+0.05))/2 ),
-    va="center",
-    color="#7f7f7f"
-)
 
-ax.annotate(
-    "Cond. A",
-    xy=(4.1, y_ord[-1]),
-    va="center",
-    color="#7b3294"
-)
-ax.annotate(
-    "(1)",
-    xy=(5.35, y_ord[-1] ),
-    va="center",
-    color="#7f7f7f"
-)
-ax.annotate(
-    "",
-    xy=(4.8, y_ord[-1]),
-    xytext=(5.3, y_ord[-1]),
-    arrowprops=dict(
-        arrowstyle="->",
-        color="#7f7f7f",
-        linewidth=1.5
+    ax.set_title("Ordinal timepoints", fontsize=18, weight="bold", pad=18)
+
+    ax.annotate(
+        "",
+        xy=(2.4, y_ord[2] - 0.2),
+        xytext=(2.4, y_ord_cond[2] + 0.05),
+        arrowprops=dict(arrowstyle="<->", color="#7f7f7f", linewidth=1.5),
     )
-)
-ax.annotate(
-    "Cond. B",
-    xy=(4.1, y_ord_cond[-1]),
-    va="center",
-    color="#7b329480"
-)
-ax.annotate(
-    "(1)",
-    xy=(5.35, y_ord_cond[-1] ),
-    va="center",
-    color="#7f7f7f"
-)
-ax.annotate(
-    "",
-    xy=(4.8, y_ord_cond[-1]),
-    xytext=(5.3, y_ord_cond[-1]),
-    arrowprops=dict(
-        arrowstyle="->",
+    ax.annotate(
+        "(2)",
+        xy=(2.45, ((y_ord[2] - 0.2) + (y_ord_cond[2] + 0.05)) / 2),
+        va="center",
         color="#7f7f7f",
-        linewidth=1.5
     )
-)
 
-ax.set_xlabel("")
-ax.set_ylabel("")
+    ax.annotate("Cond. A", xy=(4.1, y_ord[-1]), va="center", color="#7b3294")
+    ax.annotate("(1)", xy=(5.35, y_ord[-1]), va="center", color="#7f7f7f")
+    ax.annotate(
+        "",
+        xy=(4.8, y_ord[-1]),
+        xytext=(5.3, y_ord[-1]),
+        arrowprops=dict(arrowstyle="->", color="#7f7f7f", linewidth=1.5),
+    )
+    ax.annotate("Cond. B", xy=(4.1, y_ord_cond[-1]), va="center", color="#7b329480")
+    ax.annotate("(1)", xy=(5.35, y_ord_cond[-1]), va="center", color="#7f7f7f")
+    ax.annotate(
+        "",
+        xy=(4.8, y_ord_cond[-1]),
+        xytext=(5.3, y_ord_cond[-1]),
+        arrowprops=dict(arrowstyle="->", color="#7f7f7f", linewidth=1.5),
+    )
 
-ax.set_xticks(x_ord)
-ax.set_xticklabels(["A", "B", "C", "D", "E", "F"])
-ax.set_yticks([])
-ax.set_xlim(-0.3, 6)
-ax.set_ylim(-0.25, 1.0)
+    ax.set_xlabel("")
+    ax.set_ylabel("")
 
-for ax in axes:
+    ax.set_xticks(x_ord)
+    ax.set_xticklabels(["A", "B", "C", "D", "E", "F"])
+    ax.set_yticks([])
+    ax.set_xlim(-0.3, 6)
+    ax.set_ylim(-0.25, 1.0)
+
+    for ax in axes:
+        ax.grid(False)
+        ax.tick_params(length=5, width=1)
+    fig.savefig("results/example_time.png", dpi=300)
+    fig.savefig("results/example_time.pdf", dpi=300)
+
+# twogroup - plot
+if True:
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    np.random.seed(1337)
+    n = 2500
+
+    logCPM = np.random.gamma(shape=2.5, scale=2.0, size=n)
+    logFC = np.random.normal(0, 0.35, size=n)
+    idx_up = np.random.choice(n, 120, replace=False)
+
+    idx_down = np.random.choice(list(set(range(n)) - set(idx_up)), 100, replace=False)
+
+    logFC[idx_up] += np.random.uniform(1.2, 2.5, size=len(idx_up))
+    logFC[idx_down] -= np.random.uniform(1.2, 2.5, size=len(idx_down))
+
+    FDR = np.random.uniform(0.2, 1.0, size=n)
+    FDR[idx_up] = np.random.uniform(0.0001, 0.01, size=len(idx_up))
+    FDR[idx_down] = np.random.uniform(0.0001, 0.01, size=len(idx_down))
+    lfc_cutoff = 1.0
+    fdr_cutoff = 0.05
+
+    sig_mask = (FDR < fdr_cutoff) & (np.abs(logFC) > lfc_cutoff)
+
+    df = pd.DataFrame(
+        {
+            "logCPM": logCPM,
+            "logFC": logFC,
+            "FDR": FDR,
+            "sig": np.where(sig_mask, "S", "NS"),
+        }
+    )
+
+    upc = ((sig_mask) & (logFC > lfc_cutoff)).sum()
+    downc = ((sig_mask) & (logFC < -lfc_cutoff)).sum()
+    sns.set_style("white")
+
+    palette = {"NS": "#c7c7c7", "S": "#4c72b0"}
+
+    sns.scatterplot(
+        data=df,
+        x="logCPM",
+        y="logFC",
+        hue="sig",
+        palette=palette,
+        edgecolor=None,
+        s=12,
+        alpha=0.7,
+        linewidth=0,
+        ax=ax,
+        legend=False,
+    )
+
+    ax.axhline(0, linestyle="--", linewidth=1, color="0.5")
+    ax.axhline(lfc_cutoff, linestyle=":", linewidth=1, color="0.7")
+    ax.axhline(-lfc_cutoff, linestyle=":", linewidth=1, color="0.7")
+    ax.set_xlabel("logCPM", fontsize=13)
+    ax.set_ylabel("logFC", fontsize=13)
+    ax.text(
+        0.98,
+        0.96,
+        f"Group 1: {upc} peaks",
+        transform=ax.transAxes,
+        ha="right",
+        va="top",
+        fontsize=11,
+        color="#4c72b0",
+    )
+
+    ax.text(
+        0.98,
+        0.04,
+        f"Group 2: {downc} peaks",
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=11,
+        color="#4c72b0",
+    )
+
+    ax.set_xlim(-0.5, 25)
+    sns.despine()
     ax.grid(False)
-    ax.tick_params(length=5, width=1)
-fig.savefig('results/example_time.png', dpi=300)
-fig.savefig('results/example_time.pdf', dpi=300)
-
-# twogroup #
-
-np.random.seed(1337)
-n = 2500
-
-# Average abundance (A-axis)
-logCPM = np.random.gamma(shape=2.5, scale=2.0, size=n)
-
-# Fold changes centered around 0
-logFC = np.random.normal(0, 0.35, size=n)
-
-# Add stronger differential features
-idx_up = np.random.choice(n, 120, replace=False)
-
-idx_down = np.random.choice(
-    list(set(range(n)) - set(idx_up)),
-    100,
-    replace=False
-)
-
-logFC[idx_up] += np.random.uniform(1.2, 2.5, size=len(idx_up))
-logFC[idx_down] -= np.random.uniform(1.2, 2.5, size=len(idx_down))
-
-# -----------------------------------
-# Simulated FDR
-# -----------------------------------
-# Default = non-significant
-FDR = np.random.uniform(0.2, 1.0, size=n)
-
-# Make true differential points significant
-FDR[idx_up] = np.random.uniform(0.0001, 0.01, size=len(idx_up))
-FDR[idx_down] = np.random.uniform(0.0001, 0.01, size=len(idx_down))
-
-# -----------------------------------
-# Thresholds
-# -----------------------------------
-lfc_cutoff = 1.0
-fdr_cutoff = 0.05
-
-sig_mask = (FDR < fdr_cutoff) & (np.abs(logFC) > lfc_cutoff)
-
-df = pd.DataFrame({
-    "logCPM": logCPM,
-    "logFC": logFC,
-    "FDR": FDR,
-    "sig": np.where(sig_mask, "S", "NS")
-})
-
-upc = ((sig_mask) & (logFC > lfc_cutoff)).sum()
-downc = ((sig_mask) & (logFC < -lfc_cutoff)).sum()
-
-# -----------------------------------
-# Plot style
-# -----------------------------------
-sns.set_style("white")
-
-fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
-
-palette = {
-    "NS": "#c7c7c7",
-    "S": "#4c72b0"
-}
-
-sns.scatterplot(
-    data=df,
-    x="logCPM",
-    y="logFC",
-    hue="sig",
-    palette=palette,
-    edgecolor=None,
-    s=12,
-    alpha=0.7,
-    linewidth=0,
-    ax=ax,
-    legend=False
-)
-
-# Reference lines
-ax.axhline(
-    0,
-    linestyle="--",
-    linewidth=1,
-    color="0.5"
-)
-
-ax.axhline(
-    lfc_cutoff,
-    linestyle=":",
-    linewidth=1,
-    color="0.7"
-)
-
-ax.axhline(
-    -lfc_cutoff,
-    linestyle=":",
-    linewidth=1,
-    color="0.7"
-)
-
-# Labels
-ax.set_xlabel("logCPM", fontsize=13)
-ax.set_ylabel("logFC", fontsize=13)
+    ax.set_title("Two-group comparison", fontsize=18, weight="bold", pad=18)
+    fig.savefig("results/example_twogroup.png", dpi=300)
+    fig.savefig("results/example_twogroup.pdf", dpi=300)
 
 
-ax.text(
-    0.98,
-    0.96,
-    f"Group 1: {upc} peaks",
-    transform=ax.transAxes,
-    ha="right",
-    va="top",
-    fontsize=11,
-    color="#4c72b0"
-)
+# LRT - plot
+if True:
+    np.random.seed(1337)
 
-ax.text(
-    0.98,
-    0.04,
-    f"Group 2: {downc} peaks",
-    transform=ax.transAxes,
-    ha="right",
-    va="bottom",
-    fontsize=11,
-    color="#4c72b0"
-)
+    n_clusters = 6
+    genes_per_cluster = 20
+    n_groups = 5
+    reps = 3
 
-ax.set_xlim(-0.5,25)
-# Clean look
-sns.despine()
-ax.grid(False)
-ax.set_title("Two-group comparison",
-             fontsize=18,
-             weight="bold",
-             pad=18)
-fig.savefig('results/example_twogroup.png', dpi=300)
-fig.savefig('results/example_twogroup.pdf', dpi=300)
+    n_samples = n_groups * reps
+    n_genes = n_clusters * genes_per_cluster
 
-# LRT #
-np.random.seed(1337)
+    samples = [f"G{i + 1}_{r + 1}" for i in range(n_groups) for r in range(reps)]
 
-n_clusters = 6
-genes_per_cluster = 20
-n_groups = 5
-reps = 3
+    data = []
 
-n_samples = n_groups * reps
-n_genes = n_clusters * genes_per_cluster
+    # Generate cluster-specific temporal patterns
+    for k in range(n_clusters):
+        base_pattern = np.random.uniform(-2, 2, n_groups)
 
-samples = [f"G{i+1}_{r+1}" for i in range(n_groups) for r in range(reps)]
+        for _ in range(genes_per_cluster):
+            row = []
 
-data = []
+            for val in base_pattern:
+                row.extend(val + np.random.normal(0, 0.25, reps))
 
-# Generate cluster-specific temporal patterns
-for k in range(n_clusters):
+            data.append(row)
 
-    base_pattern = np.random.uniform(-2, 2, n_groups)
+    df = pd.DataFrame(data, columns=samples)
 
-    for _ in range(genes_per_cluster):
+    # Z-score rows
+    df_z = df.sub(df.mean(axis=1), axis=0)
+    df_z = df_z.div(df_z.std(axis=1), axis=0)
 
-        row = []
+    group_colors = sns.color_palette("tab10", n_groups)
 
-        for val in base_pattern:
-            row.extend(
-                val + np.random.normal(0, 0.25, reps)
+    col_colors = []
+    for i in range(n_groups):
+        col_colors.extend([group_colors[i]] * reps)
+
+    sns.set_style("white")
+
+    g = sns.clustermap(
+        df_z,
+        cmap="vlag",
+        row_cluster=True,
+        col_cluster=False,
+        method="average",
+        metric="euclidean",
+        figsize=(6, 4),
+        xticklabels=False,
+        yticklabels=False,
+        col_colors=col_colors,
+        center=0,
+        linewidths=0,
+        cbar_pos=(0.01, 0.85, 0.03, 0.2),
+        dendrogram_ratio=(0.15, 0.02),
+    )
+
+    # Labels
+    g.ax_heatmap.set_xlabel("Samples", fontsize=12)
+    g.ax_heatmap.set_ylabel("Features", fontsize=12)
+
+    g.ax_heatmap.set_title("Likelihood-ratio test", fontsize=18, weight="bold", pad=35)
+
+    g.savefig("results/example_lrt.png", dpi=300)
+    g.savefig("results/example_lrt.pdf", dpi=300)
+
+# motenr - plot
+if True:
+    fig, axs = plt.subplots(figsize=(6, 4), constrained_layout=True)
+
+    n_groups = 5
+    reps = 3
+
+    pfms = dict([(m.id, m) for m in read_motifs(str(MOTFILES))])
+    motlabels = [f"motif-{i}" for i, _ in enumerate(pfms)]
+    motifs = [m for m in pfms.keys()]
+
+    enrvals = np.random.gamma(shape=0.5, scale=1.0, size=(len(motifs), n_groups))
+
+    axs.set_axis_off()
+    gs = fig.add_gridspec(len(motifs), 4)
+    for i, mot in enumerate(pfms.keys()):
+        # Visualize motif
+        _x = fig.add_subplot(gs[i, 0:2])
+        pfms[mot].plot_logo(ax=_x, title=False, ylabel=True)
+        _x.set_axis_off()
+
+    ax_hm = fig.add_subplot(gs[0:, 2:4], frameon=False)
+    cax = ax_hm.imshow(enrvals, aspect="auto", cmap="Reds", origin="upper")
+
+    ax_hm.set_yticks(np.arange(len(motlabels)))
+    ax_hm.set_yticklabels(motlabels)
+
+    cbar = fig.colorbar(cax, ax=ax_hm)
+    cbar.set_label("log2(%TP/%FP)")
+
+    ax_strip = inset_axes(
+        ax_hm,
+        width="100%",
+        height="3%",
+        loc="lower center",
+        bbox_to_anchor=(0, 1.01, 1, 1),
+        bbox_transform=ax_hm.transAxes,
+        borderpad=0,
+    )
+
+    ax_strip.imshow(
+        np.arange(n_groups).reshape(1, -1),
+        aspect="auto",
+        cmap=ListedColormap(tab10),
+    )
+    ax_strip.set_axis_off()
+    ax_hm.set_xticks([])
+
+    ax_hm.set_title("Motif Enrichment", fontsize=18, weight="bold", pad=35)
+    fig.savefig("results/example_motenr.png", dpi=300)
+    fig.savefig("results/example_motenr.pdf", dpi=300)
+
+# footprint - plot
+if True:
+    fig, ax = plt.subplots(3, 7, figsize=(12, 4), constrained_layout=True)
+    for row in ax:
+        for a in row[2:]:
+            a.sharey(ax[0, 2])
+
+    def make_fingerprint(z, seed=None):
+        x = np.linspace(-100, 100, 500)
+        rng = np.random.default_rng(seed)
+        amp = np.log1p(np.exp(z))
+        sigma_flank = 5
+        flank = np.exp(-((x - 10) ** 2) / (2 * sigma_flank**2)) + np.exp(
+            -((x + 10) ** 2) / (2 * sigma_flank**2)
+        )
+        sigma_dip = 5
+        dip = 0.6 * np.exp(-(x**2) / (2 * sigma_dip**2))
+
+        y = amp * (flank - dip)
+
+        noise = gaussian_filter1d(rng.normal(0, 0.04, len(x)), sigma=4)
+        y += amp * noise
+
+        return x, y
+
+    # motifs
+    for i, mot in enumerate(pfms.keys()):
+        # Plot motif
+        if i == 3:
+            break
+        pfms[mot].plot_logo(ax=ax[i, 0], title=False, ylabel=True)
+        ax[i, 0].set_axis_off()
+        ax[i, 0].set_title(motlabels[i])
+        # Plot footprints
+
+    fig.suptitle("Footprinting", fontsize=18, weight="bold")
+
+    # K's
+    kpoints = [
+        [-1.26, -1.16, 0.14, 0.94, 1.34],
+        [1.78, 0.78, -0.02, -1.02, -1.52],
+        [-1.26, 0.34, 1.04, 0.94, -1.06],
+    ]
+
+    # Footprint values - taken from ImmGen data
+    fp_vals = [
+        [
+            [
+                0.0066,
+                0.0094,
+                -0.0007,
+                0.0079,
+                0.0027,
+                -0.0028,
+                -0.0077,
+                -0.0179,
+                -0.0036,
+                0.0149,
+                0.0076,
+                -0.0067,
+                0.0024,
+                0.0173,
+                0.0113,
+                -0.0056,
+                0.0257,
+                0.0046,
+                -0.0054,
+                -0.0033,
+                0.0044,
+                -0.0008,
+                0.0141,
+                -0.0147,
+                0.0101,
+                -0.0062,
+                -0.0037,
+                0.0090,
+                0.0135,
+                0.0023,
+                -0.0010,
+                0.0285,
+                0.0022,
+                0.0093,
+                -0.0047,
+                0.0115,
+                -0.0030,
+                -0.0057,
+                0.0074,
+                0.0042,
+                0.0238,
+                0.0217,
+                -0.0056,
+                0.0308,
+                0.0082,
+                0.0206,
+                0.0304,
+                0.0228,
+                0.0049,
+                0.0003,
+                -0.0310,
+                -0.0017,
+                -0.0034,
+                -0.0200,
+                -0.0087,
+                0.0003,
+                0.0014,
+                0.0022,
+                -0.0054,
+                -0.0027,
+                -0.0269,
+                -0.0058,
+                -0.0063,
+                0.0081,
+                0.0036,
+                0.0037,
+                0.0036,
+                -0.0105,
+                -0.0105,
+                0.0126,
+                -0.0169,
+                -0.0080,
+                0.0177,
+                0.0266,
+                0.0150,
+                0.0054,
+                -0.0036,
+                0.0099,
+                0.0081,
+                0.0426,
+                0.0163,
+                0.0016,
+                0.0179,
+                0.0026,
+                0.0377,
+                0.0075,
+                0.0048,
+                -0.0088,
+                0.0081,
+                0.0163,
+                -0.0004,
+                -0.0066,
+                -0.0057,
+                0.0111,
+                0.0080,
+                0.0045,
+                0.0059,
+                0.0186,
+                0.0005,
+                -0.0025,
+                0.0011,
+                -0.0054,
+                -0.0053,
+                0.0109,
+                0.0068,
+                0.0057,
+                0.0048,
+                0.0174,
+                0.0082,
+                -0.0010,
+                0.0148,
+                0.0009,
+                0.0168,
+                0.0055,
+                0.0004,
+                0.0047,
+                0.0043,
+                0.0062,
+                -0.0032,
+                0.0111,
+            ],
+            [
+                0.0032,
+                0.0014,
+                -0.0041,
+                0.0057,
+                0.0106,
+                -0.0281,
+                0.0148,
+                0.0061,
+                0.0017,
+                -0.0043,
+                0.0132,
+                -0.0055,
+                -0.0042,
+                0.0075,
+                0.0299,
+                0.0223,
+                0.0148,
+                -0.0113,
+                0.0113,
+                0.0050,
+                -0.0025,
+                0.0089,
+                0.0032,
+                0.0165,
+                0.0162,
+                0.0035,
+                -0.0117,
+                -0.0030,
+                -0.0238,
+                0.0093,
+                0.0213,
+                0.0133,
+                0.0118,
+                0.0093,
+                0.0187,
+                0.0075,
+                0.0226,
+                -0.0061,
+                0.0130,
+                -0.0122,
+                0.0321,
+                0.0270,
+                0.0168,
+                0.0417,
+                0.0468,
+                0.0281,
+                0.0090,
+                0.0422,
+                0.0005,
+                -0.0177,
+                -0.0369,
+                -0.0106,
+                -0.0199,
+                -0.0048,
+                -0.0127,
+                0.0218,
+                0.0028,
+                0.0128,
+                -0.0112,
+                -0.0006,
+                -0.1094,
+                -0.0048,
+                -0.0073,
+                -0.0043,
+                -0.0047,
+                0.0175,
+                -0.0084,
+                0.0292,
+                0.0071,
+                -0.0046,
+                -0.0470,
+                0.0160,
+                0.0384,
+                0.0388,
+                0.0007,
+                0.0068,
+                0.0208,
+                0.0080,
+                0.0385,
+                0.0280,
+                0.0319,
+                0.0069,
+                0.0188,
+                -0.0105,
+                0.0278,
+                0.0250,
+                0.0100,
+                0.0037,
+                0.0077,
+                0.0489,
+                -0.0126,
+                0.0151,
+                -0.0007,
+                0.0133,
+                0.0023,
+                0.0141,
+                0.0162,
+                0.0192,
+                -0.0247,
+                0.0104,
+                0.0028,
+                0.0254,
+                0.0071,
+                0.0317,
+                0.0371,
+                0.0289,
+                0.0018,
+                0.0126,
+                0.0055,
+                0.0024,
+                -0.0010,
+                0.0263,
+                0.0099,
+                0.0342,
+                0.0197,
+                -0.0063,
+                -0.0131,
+                0.0034,
+                -0.0097,
+                0.0266,
+            ],
+            [
+                0.0296,
+                -0.0318,
+                0.0143,
+                -0.0128,
+                0.0193,
+                -0.0032,
+                -0.0024,
+                -0.0084,
+                0.0113,
+                0.0001,
+                0.0069,
+                0.0050,
+                0.0021,
+                0.0240,
+                0.0138,
+                0.0237,
+                0.0055,
+                0.0094,
+                0.0070,
+                0.0145,
+                0.0162,
+                0.0124,
+                0.0176,
+                -0.0146,
+                -0.0159,
+                0.0193,
+                -0.0082,
+                0.0307,
+                0.0267,
+                0.0209,
+                0.0371,
+                0.0378,
+                0.0166,
+                0.0052,
+                0.0276,
+                0.0394,
+                -0.0205,
+                -0.0083,
+                0.0168,
+                -0.0084,
+                0.0475,
+                0.0448,
+                0.0074,
+                0.0306,
+                0.0175,
+                0.0317,
+                0.0236,
+                0.0470,
+                0.0035,
+                -0.0107,
+                -0.0700,
+                0.0188,
+                0.0246,
+                -0.0106,
+                -0.0006,
+                0.0017,
+                0.0025,
+                -0.0014,
+                -0.0017,
+                -0.0116,
+                -0.1645,
+                -0.0040,
+                -0.0146,
+                0.0227,
+                0.0044,
+                0.0235,
+                -0.0163,
+                0.0031,
+                -0.0088,
+                0.0102,
+                -0.0410,
+                0.0003,
+                -0.0124,
+                0.0329,
+                0.0257,
+                0.0044,
+                0.0484,
+                0.0369,
+                0.0987,
+                0.0617,
+                0.0646,
+                -0.0115,
+                0.0394,
+                0.0509,
+                0.0645,
+                0.0060,
+                -0.0002,
+                0.0202,
+                0.0188,
+                0.0247,
+                0.0134,
+                0.0244,
+                -0.0046,
+                -0.0068,
+                0.0357,
+                0.0190,
+                0.0475,
+                0.0304,
+                0.0239,
+                0.0102,
+                -0.0121,
+                0.0091,
+                -0.0286,
+                0.0006,
+                0.0264,
+                -0.0066,
+                0.0116,
+                0.0132,
+                -0.0161,
+                0.0024,
+                -0.0222,
+                0.0015,
+                0.0157,
+                0.0262,
+                -0.0051,
+                0.0049,
+                -0.0092,
+                0.0268,
+                0.0177,
+                0.0299,
+            ],
+            [
+                0.0455,
+                -0.0099,
+                0.0104,
+                0.0105,
+                0.0116,
+                -0.0028,
+                0.0174,
+                0.0197,
+                0.0056,
+                0.0328,
+                0.0325,
+                0.0293,
+                -0.0098,
+                0.0324,
+                -0.0023,
+                0.0043,
+                0.0124,
+                0.0385,
+                0.0192,
+                0.0087,
+                0.0184,
+                -0.0216,
+                0.0167,
+                0.0009,
+                -0.0007,
+                0.0260,
+                0.0129,
+                -0.0162,
+                0.0251,
+                0.0102,
+                -0.0165,
+                0.0449,
+                0.0217,
+                0.0314,
+                0.0406,
+                0.0365,
+                0.0154,
+                0.0101,
+                0.0029,
+                0.0471,
+                0.0177,
+                0.0755,
+                0.0402,
+                0.0648,
+                0.0073,
+                0.0759,
+                0.0489,
+                0.0139,
+                0.0220,
+                0.0233,
+                -0.0552,
+                0.0253,
+                -0.0327,
+                -0.0032,
+                -0.0241,
+                -0.0036,
+                0.0095,
+                -0.0090,
+                -0.0207,
+                -0.0091,
+                -0.1627,
+                -0.0146,
+                -0.0300,
+                0.0013,
+                -0.0045,
+                0.0089,
+                0.0038,
+                -0.0392,
+                0.0114,
+                0.0084,
+                -0.0082,
+                0.0247,
+                0.0406,
+                0.0367,
+                0.0560,
+                0.0087,
+                0.0395,
+                0.0358,
+                0.0223,
+                0.0503,
+                0.0685,
+                0.0057,
+                0.0466,
+                0.0257,
+                0.0865,
+                0.0345,
+                0.0336,
+                -0.0216,
+                0.0645,
+                0.0220,
+                -0.0127,
+                0.0218,
+                0.0027,
+                0.0369,
+                0.0449,
+                0.0151,
+                -0.0128,
+                0.0189,
+                0.0481,
+                0.0050,
+                0.0202,
+                0.0242,
+                0.0172,
+                0.0239,
+                0.0350,
+                0.0187,
+                0.0328,
+                -0.0035,
+                0.0175,
+                0.0180,
+                -0.0251,
+                0.0214,
+                0.0209,
+                0.0500,
+                0.0177,
+                -0.0048,
+                0.0053,
+                0.0116,
+                0.0062,
+                0.0496,
+            ],
+            [
+                0.0388,
+                0.0045,
+                0.0186,
+                0.1045,
+                -0.0073,
+                -0.0433,
+                0.0378,
+                -0.0403,
+                0.0338,
+                0.0003,
+                0.1188,
+                -0.0042,
+                0.0258,
+                0.0444,
+                0.1056,
+                0.0151,
+                0.0324,
+                0.0585,
+                0.0794,
+                0.0058,
+                0.0582,
+                0.0665,
+                0.0531,
+                0.0439,
+                0.1022,
+                0.0627,
+                0.0455,
+                -0.0057,
+                0.0236,
+                0.1902,
+                0.0137,
+                0.2473,
+                0.1629,
+                0.1435,
+                0.1828,
+                0.0616,
+                0.0820,
+                0.0235,
+                0.0895,
+                0.1416,
+                0.2029,
+                0.1420,
+                0.2176,
+                0.2263,
+                0.1817,
+                0.1698,
+                0.0037,
+                0.0781,
+                -0.0240,
+                -0.0920,
+                -0.2370,
+                -0.0168,
+                -0.0636,
+                0.0972,
+                0.0427,
+                0.0244,
+                -0.0095,
+                0.0399,
+                -0.0384,
+                -0.0458,
+                -0.4805,
+                -0.0633,
+                -0.0006,
+                0.0415,
+                -0.0112,
+                0.0932,
+                -0.0315,
+                -0.0394,
+                -0.0736,
+                -0.0292,
+                -0.1169,
+                -0.0675,
+                0.1151,
+                0.0998,
+                -0.0138,
+                0.2135,
+                0.2285,
+                0.1922,
+                0.2604,
+                0.2451,
+                0.2846,
+                0.1109,
+                0.0950,
+                0.1187,
+                0.1921,
+                0.1691,
+                0.0679,
+                0.1329,
+                0.1252,
+                0.1282,
+                0.0661,
+                0.1293,
+                0.0734,
+                -0.0059,
+                0.0157,
+                0.1326,
+                0.0489,
+                0.0195,
+                0.0819,
+                0.0701,
+                0.0456,
+                0.0056,
+                0.0639,
+                0.0709,
+                0.0761,
+                0.0140,
+                0.0138,
+                0.0868,
+                -0.0209,
+                0.0829,
+                0.0962,
+                0.1219,
+                0.0861,
+                0.0853,
+                0.0963,
+                -0.0006,
+                0.0616,
+                0.0842,
+                0.0376,
+                0.1176,
+            ],
+            [
+                0.0685,
+                0.0313,
+                0.0471,
+                0.0908,
+                -0.0022,
+                0.0088,
+                0.0487,
+                0.0129,
+                0.0652,
+                0.0583,
+                0.0631,
+                0.0269,
+                0.0660,
+                0.0525,
+                0.1093,
+                0.0290,
+                0.0164,
+                0.0105,
+                0.0675,
+                0.0259,
+                0.0762,
+                0.0678,
+                0.0450,
+                0.0470,
+                0.0482,
+                0.0392,
+                0.0185,
+                -0.0222,
+                0.0435,
+                0.1011,
+                0.0238,
+                0.1570,
+                0.1959,
+                0.1214,
+                0.1156,
+                0.1192,
+                0.0806,
+                0.0456,
+                0.0123,
+                0.1310,
+                0.2050,
+                0.1636,
+                0.1281,
+                0.2184,
+                0.1320,
+                0.1181,
+                0.0568,
+                0.0858,
+                0.0664,
+                0.0571,
+                -0.1064,
+                -0.0274,
+                0.0197,
+                0.0301,
+                0.0447,
+                0.0297,
+                -0.0037,
+                0.0178,
+                0.0078,
+                -0.0445,
+                -0.2705,
+                -0.0145,
+                -0.0106,
+                0.0127,
+                0.0071,
+                0.0490,
+                0.0021,
+                0.0264,
+                -0.0249,
+                0.0512,
+                -0.0580,
+                -0.0088,
+                0.1115,
+                0.0642,
+                0.0500,
+                0.1232,
+                0.0691,
+                0.1535,
+                0.2109,
+                0.1486,
+                0.1601,
+                0.0548,
+                0.0793,
+                0.0442,
+                0.1487,
+                0.1517,
+                0.1149,
+                0.0897,
+                0.1292,
+                0.1203,
+                0.0816,
+                0.0697,
+                0.0136,
+                0.0891,
+                0.0800,
+                0.0682,
+                0.0088,
+                0.0952,
+                0.0530,
+                0.0773,
+                0.0238,
+                0.0451,
+                0.0507,
+                0.0910,
+                0.0561,
+                0.0476,
+                0.1057,
+                0.0489,
+                0.0120,
+                0.0855,
+                0.0521,
+                0.0658,
+                0.0886,
+                0.1000,
+                0.0493,
+                0.0787,
+                0.0679,
+                0.0808,
+                -0.0120,
+                0.0934,
+            ],
+        ],
+        [
+            [
+                0.1850,
+                0.0932,
+                0.1332,
+                0.1072,
+                0.0627,
+                0.0950,
+                0.0744,
+                0.0552,
+                0.0116,
+                0.0546,
+                0.1675,
+                0.0211,
+                0.0957,
+                0.0706,
+                0.1262,
+                0.0944,
+                0.0292,
+                0.0080,
+                -0.0353,
+                0.0412,
+                0.0585,
+                -0.0287,
+                0.1144,
+                0.0565,
+                0.0605,
+                0.1268,
+                0.0698,
+                0.0505,
+                0.0307,
+                0.0637,
+                0.0790,
+                0.0650,
+                0.0789,
+                0.0945,
+                0.0652,
+                0.1137,
+                0.0803,
+                0.0771,
+                0.0752,
+                0.1199,
+                0.1194,
+                0.1189,
+                0.1033,
+                0.0819,
+                0.0826,
+                0.1276,
+                0.0723,
+                0.0514,
+                0.0627,
+                0.0168,
+                -0.0953,
+                0.0500,
+                0.0558,
+                0.1122,
+                0.0331,
+                0.1080,
+                0.0305,
+                0.0343,
+                0.0611,
+                0.0074,
+                -0.2073,
+                0.0501,
+                0.0276,
+                0.0761,
+                0.0531,
+                0.0900,
+                0.0483,
+                0.0776,
+                0.0094,
+                0.0805,
+                -0.0592,
+                0.1011,
+                0.1174,
+                0.1861,
+                0.0362,
+                0.0737,
+                0.1772,
+                0.0020,
+                0.0936,
+                0.1816,
+                0.0764,
+                0.0674,
+                0.1222,
+                0.0422,
+                0.1074,
+                0.1176,
+                0.0986,
+                0.0980,
+                0.1143,
+                0.1153,
+                0.0600,
+                0.0390,
+                0.1372,
+                0.0702,
+                0.1143,
+                -0.0260,
+                0.1335,
+                0.0688,
+                0.0437,
+                0.0911,
+                0.0378,
+                0.0306,
+                0.0251,
+                0.0616,
+                0.0632,
+                0.0824,
+                0.0153,
+                0.0094,
+                0.1128,
+                0.1152,
+                0.0153,
+                0.1141,
+                0.0048,
+                0.0387,
+                0.0151,
+                0.0879,
+                -0.0036,
+                0.0601,
+                0.0660,
+                0.0004,
+            ],
+            [
+                0.0722,
+                0.0728,
+                0.0161,
+                0.0349,
+                0.0147,
+                0.0612,
+                0.0014,
+                0.0101,
+                -0.0263,
+                0.0033,
+                -0.0025,
+                -0.0213,
+                -0.0007,
+                0.0137,
+                0.0222,
+                0.0243,
+                -0.0224,
+                -0.0381,
+                0.0182,
+                0.0300,
+                -0.0029,
+                0.0254,
+                0.0074,
+                0.0121,
+                0.0136,
+                0.0321,
+                -0.0208,
+                0.0093,
+                0.0150,
+                -0.0006,
+                0.0357,
+                0.0427,
+                0.0826,
+                0.0659,
+                0.0672,
+                -0.0026,
+                0.0123,
+                0.0450,
+                0.0292,
+                0.0626,
+                0.0337,
+                0.0184,
+                0.0207,
+                0.0373,
+                0.0145,
+                0.0083,
+                0.0133,
+                0.0252,
+                -0.0499,
+                -0.0292,
+                -0.0475,
+                -0.0237,
+                -0.0182,
+                0.0141,
+                -0.0154,
+                0.0171,
+                0.0036,
+                0.0071,
+                0.0170,
+                -0.0417,
+                -0.1190,
+                0.0271,
+                -0.0109,
+                0.0022,
+                0.0148,
+                0.0133,
+                -0.0159,
+                0.0197,
+                -0.0099,
+                -0.0048,
+                -0.0462,
+                0.0118,
+                -0.0418,
+                -0.0079,
+                0.0541,
+                -0.0131,
+                0.0143,
+                0.0481,
+                0.0221,
+                0.0337,
+                0.0481,
+                0.0058,
+                0.0412,
+                0.0126,
+                0.0123,
+                0.0617,
+                0.0297,
+                0.0668,
+                0.0374,
+                0.0263,
+                0.0002,
+                -0.0013,
+                0.0044,
+                0.0289,
+                -0.0105,
+                -0.0145,
+                0.0285,
+                -0.0225,
+                -0.0165,
+                0.0374,
+                0.0246,
+                -0.0091,
+                0.0228,
+                -0.0138,
+                0.0164,
+                -0.0209,
+                -0.0050,
+                -0.0442,
+                0.0167,
+                0.0312,
+                0.0496,
+                0.0278,
+                -0.0081,
+                -0.0071,
+                -0.0052,
+                0.0224,
+                0.0110,
+                -0.0008,
+                0.0216,
+                -0.0011,
+            ],
+            [
+                0.0132,
+                0.0064,
+                0.0350,
+                0.0095,
+                0.0131,
+                0.0127,
+                -0.0171,
+                0.0123,
+                -0.0318,
+                -0.0065,
+                -0.0143,
+                -0.0233,
+                0.0247,
+                -0.0065,
+                0.0234,
+                0.0176,
+                -0.0181,
+                0.0097,
+                -0.0265,
+                0.0047,
+                -0.0004,
+                -0.0227,
+                0.0005,
+                0.0021,
+                -0.0057,
+                0.0116,
+                0.0015,
+                0.0272,
+                0.0053,
+                -0.0037,
+                0.0049,
+                -0.0134,
+                0.0077,
+                0.0195,
+                -0.0081,
+                0.0140,
+                0.0110,
+                0.0291,
+                0.0276,
+                -0.0109,
+                0.0086,
+                0.0482,
+                0.0146,
+                0.0254,
+                0.0315,
+                0.0426,
+                0.0165,
+                0.0106,
+                -0.0130,
+                -0.0169,
+                0.0114,
+                -0.0141,
+                0.0004,
+                -0.0010,
+                -0.0084,
+                -0.0357,
+                -0.0101,
+                -0.0187,
+                -0.0074,
+                -0.0150,
+                -0.0575,
+                0.0003,
+                -0.0172,
+                0.0121,
+                -0.0028,
+                0.0233,
+                0.0141,
+                0.0195,
+                -0.0307,
+                0.0087,
+                -0.0138,
+                0.0287,
+                -0.0106,
+                -0.0080,
+                0.0110,
+                0.0113,
+                -0.0102,
+                0.0162,
+                0.0051,
+                0.0229,
+                0.0098,
+                0.0149,
+                0.0065,
+                0.0144,
+                0.0390,
+                0.0282,
+                -0.0046,
+                0.0066,
+                0.0241,
+                0.0137,
+                0.0044,
+                0.0221,
+                -0.0321,
+                -0.0124,
+                0.0118,
+                0.0078,
+                0.0303,
+                -0.0021,
+                -0.0094,
+                -0.0167,
+                0.0073,
+                -0.0006,
+                -0.0086,
+                -0.0118,
+                0.0376,
+                0.0091,
+                -0.0030,
+                0.0035,
+                0.0353,
+                -0.0262,
+                0.0067,
+                0.0401,
+                0.0227,
+                -0.0221,
+                0.0098,
+                -0.0088,
+                -0.0129,
+                -0.0086,
+                0.0088,
+                -0.0253,
+            ],
+            [
+                0.0488,
+                -0.0179,
+                0.0087,
+                0.0182,
+                0.0166,
+                -0.0130,
+                0.0208,
+                0.0019,
+                0.0091,
+                0.0032,
+                -0.0035,
+                -0.0049,
+                0.0013,
+                -0.0092,
+                0.0221,
+                0.0260,
+                0.0058,
+                0.0100,
+                -0.0065,
+                -0.0093,
+                -0.0070,
+                0.0059,
+                -0.0053,
+                0.0036,
+                0.0022,
+                -0.0017,
+                -0.0123,
+                0.0037,
+                0.0176,
+                -0.0110,
+                -0.0031,
+                -0.0020,
+                0.0059,
+                0.0477,
+                0.0204,
+                -0.0094,
+                -0.0023,
+                -0.0035,
+                0.0178,
+                0.0201,
+                0.0312,
+                0.0110,
+                -0.0076,
+                -0.0031,
+                0.0133,
+                0.0104,
+                0.0275,
+                0.0123,
+                0.0035,
+                -0.0075,
+                -0.0027,
+                -0.0117,
+                -0.0110,
+                0.0051,
+                -0.0036,
+                0.0058,
+                0.0015,
+                0.0044,
+                -0.0047,
+                0.0014,
+                -0.0837,
+                -0.0039,
+                -0.0013,
+                0.0121,
+                -0.0115,
+                0.0112,
+                -0.0193,
+                -0.0076,
+                -0.0183,
+                0.0092,
+                0.0069,
+                0.0170,
+                0.0021,
+                0.0424,
+                -0.0087,
+                0.0104,
+                -0.0105,
+                -0.0244,
+                -0.0022,
+                0.0207,
+                -0.0000,
+                -0.0050,
+                0.0209,
+                0.0188,
+                0.0095,
+                -0.0182,
+                0.0006,
+                0.0140,
+                0.0075,
+                -0.0314,
+                0.0036,
+                0.0168,
+                -0.0045,
+                -0.0097,
+                -0.0076,
+                0.0237,
+                0.0077,
+                -0.0013,
+                -0.0046,
+                0.0363,
+                0.0108,
+                0.0236,
+                0.0148,
+                0.0001,
+                -0.0080,
+                0.0163,
+                0.0292,
+                -0.0167,
+                0.0197,
+                0.0164,
+                0.0011,
+                -0.0356,
+                -0.0279,
+                0.0104,
+                0.0018,
+                -0.0004,
+                -0.0047,
+                0.0000,
+                -0.0060,
+                0.0013,
+            ],
+            [
+                0.0129,
+                0.0109,
+                0.0119,
+                -0.0026,
+                0.0034,
+                0.0093,
+                -0.0161,
+                -0.0274,
+                -0.0058,
+                0.0210,
+                0.0146,
+                -0.0009,
+                0.0073,
+                0.0340,
+                -0.0121,
+                0.0115,
+                -0.0020,
+                0.0013,
+                -0.0118,
+                0.0029,
+                0.0182,
+                -0.0089,
+                0.0027,
+                0.0136,
+                0.0013,
+                0.0022,
+                -0.0057,
+                -0.0185,
+                -0.0138,
+                0.0084,
+                0.0032,
+                0.0121,
+                -0.0063,
+                0.0232,
+                0.0041,
+                0.0084,
+                0.0065,
+                -0.0178,
+                0.0078,
+                -0.0251,
+                0.0211,
+                0.0215,
+                0.0084,
+                0.0050,
+                0.0024,
+                0.0052,
+                0.0114,
+                0.0053,
+                -0.0108,
+                -0.0010,
+                -0.0312,
+                0.0103,
+                -0.0087,
+                0.0112,
+                0.0041,
+                -0.0055,
+                -0.0046,
+                0.0006,
+                0.0006,
+                -0.0251,
+                -0.0906,
+                -0.0090,
+                -0.0037,
+                0.0128,
+                -0.0024,
+                -0.0066,
+                -0.0145,
+                -0.0122,
+                0.0042,
+                -0.0158,
+                -0.0150,
+                0.0059,
+                0.0033,
+                0.0010,
+                0.0169,
+                0.0110,
+                0.0040,
+                0.0069,
+                0.0024,
+                0.0156,
+                0.0061,
+                0.0192,
+                -0.0012,
+                0.0014,
+                0.0001,
+                -0.0007,
+                0.0069,
+                0.0215,
+                -0.0054,
+                -0.0021,
+                -0.0115,
+                0.0065,
+                -0.0149,
+                0.0107,
+                0.0135,
+                -0.0094,
+                -0.0113,
+                0.0098,
+                -0.0040,
+                -0.0020,
+                0.0036,
+                0.0064,
+                0.0044,
+                -0.0102,
+                -0.0111,
+                -0.0092,
+                -0.0024,
+                -0.0077,
+                0.0041,
+                -0.0094,
+                0.0087,
+                -0.0019,
+                0.0023,
+                -0.0007,
+                -0.0029,
+                -0.0011,
+                0.0167,
+                -0.0099,
+                0.0203,
+                -0.0024,
+            ],
+            [
+                0.0065,
+                0.0222,
+                0.0106,
+                0.0041,
+                -0.0122,
+                0.0028,
+                -0.0009,
+                0.0105,
+                -0.0157,
+                0.0009,
+                0.0312,
+                0.0199,
+                -0.0074,
+                -0.0061,
+                0.0238,
+                0.0006,
+                -0.0108,
+                0.0268,
+                0.0154,
+                -0.0091,
+                -0.0042,
+                -0.0046,
+                0.0162,
+                0.0189,
+                0.0181,
+                0.0110,
+                0.0186,
+                -0.0023,
+                0.0165,
+                -0.0112,
+                0.0170,
+                0.0020,
+                0.0056,
+                -0.0045,
+                0.0177,
+                0.0084,
+                0.0153,
+                -0.0043,
+                0.0238,
+                0.0425,
+                -0.0039,
+                0.0009,
+                0.0326,
+                0.0363,
+                0.0137,
+                0.0093,
+                0.0320,
+                0.0044,
+                0.0023,
+                -0.0198,
+                -0.0389,
+                -0.0151,
+                -0.0212,
+                -0.0296,
+                -0.0080,
+                0.0195,
+                -0.0017,
+                -0.0020,
+                -0.0101,
+                -0.0202,
+                -0.0716,
+                -0.0047,
+                -0.0135,
+                0.0001,
+                -0.0020,
+                -0.0078,
+                0.0006,
+                -0.0155,
+                -0.0029,
+                0.0165,
+                -0.0081,
+                -0.0005,
+                0.0046,
+                0.0273,
+                -0.0186,
+                0.0040,
+                0.0435,
+                0.0265,
+                0.0062,
+                0.0201,
+                0.0176,
+                0.0054,
+                0.0194,
+                0.0227,
+                0.0267,
+                0.0060,
+                0.0206,
+                0.0354,
+                -0.0093,
+                0.0084,
+                0.0223,
+                0.0012,
+                0.0072,
+                -0.0081,
+                0.0094,
+                0.0109,
+                0.0170,
+                0.0190,
+                0.0081,
+                -0.0112,
+                0.0069,
+                -0.0013,
+                0.0252,
+                -0.0164,
+                -0.0061,
+                -0.0247,
+                -0.0022,
+                0.0047,
+                0.0146,
+                0.0153,
+                0.0213,
+                -0.0014,
+                0.0143,
+                -0.0098,
+                -0.0050,
+                0.0088,
+                0.0141,
+                -0.0156,
+                0.0147,
+                -0.0075,
+            ],
+        ],
+        [
+            [
+                0.0039,
+                -0.0038,
+                -0.0057,
+                0.0118,
+                0.0086,
+                -0.0259,
+                0.0067,
+                -0.0091,
+                0.0015,
+                -0.0047,
+                -0.0082,
+                -0.0056,
+                -0.0068,
+                0.0341,
+                -0.0019,
+                -0.0008,
+                -0.0050,
+                0.0074,
+                0.0080,
+                0.0095,
+                0.0134,
+                -0.0189,
+                0.0133,
+                0.0006,
+                0.0140,
+                -0.0161,
+                -0.0059,
+                -0.0055,
+                0.0043,
+                -0.0083,
+                0.0050,
+                0.0145,
+                0.0024,
+                0.0136,
+                0.0136,
+                -0.0148,
+                -0.0163,
+                0.0014,
+                -0.0056,
+                0.0058,
+                -0.0015,
+                0.0221,
+                0.0152,
+                0.0348,
+                -0.0000,
+                -0.0039,
+                -0.0057,
+                -0.0013,
+                0.0107,
+                -0.0238,
+                -0.0108,
+                0.0058,
+                -0.0071,
+                0.0204,
+                0.0174,
+                0.0121,
+                0.0021,
+                -0.0013,
+                -0.0083,
+                0.0235,
+                -0.0164,
+                -0.0081,
+                0.0010,
+                -0.0007,
+                -0.0047,
+                0.0174,
+                -0.0056,
+                0.0093,
+                0.0125,
+                -0.0117,
+                -0.0244,
+                -0.0077,
+                -0.0292,
+                0.0217,
+                0.0198,
+                0.0138,
+                0.0111,
+                0.0144,
+                0.0091,
+                -0.0170,
+                -0.0003,
+                0.0230,
+                -0.0083,
+                0.0022,
+                0.0113,
+                0.0063,
+                -0.0201,
+                0.0161,
+                -0.0170,
+                0.0075,
+                0.0099,
+                0.0143,
+                -0.0052,
+                -0.0160,
+                0.0043,
+                0.0060,
+                -0.0077,
+                0.0071,
+                -0.0003,
+                0.0106,
+                -0.0053,
+                -0.0010,
+                0.0017,
+                -0.0108,
+                0.0043,
+                -0.0131,
+                -0.0157,
+                0.0353,
+                0.0010,
+                -0.0103,
+                -0.0083,
+                0.0005,
+                0.0210,
+                0.0128,
+                0.0193,
+                -0.0031,
+                -0.0046,
+                0.0266,
+                -0.0104,
+                -0.0008,
+            ],
+            [
+                0.0675,
+                0.0431,
+                -0.0084,
+                0.0455,
+                0.0320,
+                0.0067,
+                -0.0150,
+                0.0314,
+                0.0369,
+                -0.0236,
+                0.0609,
+                0.0098,
+                0.0984,
+                0.0948,
+                0.0431,
+                0.0432,
+                0.1220,
+                0.0677,
+                0.0170,
+                -0.0341,
+                0.0291,
+                0.0504,
+                0.0086,
+                0.0272,
+                0.0282,
+                -0.0070,
+                -0.0106,
+                0.0280,
+                0.0800,
+                0.0129,
+                0.0751,
+                0.0354,
+                0.0749,
+                0.0581,
+                0.0492,
+                0.0537,
+                0.0354,
+                0.0196,
+                0.0757,
+                0.0464,
+                0.0118,
+                0.1018,
+                0.1015,
+                0.0931,
+                0.1314,
+                0.0074,
+                0.0129,
+                0.0670,
+                -0.0021,
+                0.0072,
+                -0.1388,
+                0.0559,
+                -0.0222,
+                -0.0285,
+                -0.0272,
+                -0.0165,
+                -0.0073,
+                0.0281,
+                -0.0252,
+                0.0344,
+                -0.3043,
+                -0.0635,
+                -0.0241,
+                0.0007,
+                0.0323,
+                -0.0030,
+                -0.0320,
+                -0.0074,
+                -0.0611,
+                -0.0271,
+                -0.0401,
+                -0.0888,
+                0.0978,
+                0.0347,
+                0.0554,
+                0.0055,
+                0.0666,
+                0.1138,
+                0.1500,
+                0.0687,
+                0.1461,
+                0.0368,
+                0.0199,
+                -0.0591,
+                0.0396,
+                0.0202,
+                0.0780,
+                0.0773,
+                0.0034,
+                -0.0508,
+                0.0232,
+                -0.0120,
+                0.0327,
+                0.0141,
+                0.0503,
+                0.0289,
+                0.0278,
+                0.1631,
+                0.1270,
+                0.0044,
+                -0.0360,
+                0.0794,
+                0.1005,
+                0.0201,
+                0.0202,
+                0.0455,
+                0.0458,
+                0.0290,
+                0.1631,
+                0.0607,
+                0.0002,
+                0.0445,
+                0.0610,
+                -0.0133,
+                0.0656,
+                -0.0371,
+                0.0314,
+                0.1216,
+                0.0733,
+                -0.0193,
+            ],
+            [
+                0.0470,
+                -0.0530,
+                -0.0351,
+                0.0104,
+                0.0414,
+                0.0436,
+                0.0420,
+                0.1091,
+                -0.0379,
+                0.0398,
+                0.0649,
+                0.0243,
+                0.0500,
+                0.0834,
+                -0.0081,
+                0.0514,
+                0.0029,
+                0.0415,
+                0.0192,
+                0.0135,
+                0.0798,
+                -0.0019,
+                0.0414,
+                -0.0134,
+                0.0297,
+                -0.0025,
+                -0.0152,
+                -0.0376,
+                0.0459,
+                0.0199,
+                0.0179,
+                0.0126,
+                -0.0044,
+                0.0516,
+                0.0829,
+                0.0883,
+                0.0633,
+                0.0747,
+                0.0101,
+                0.0842,
+                0.1443,
+                0.1234,
+                0.1577,
+                0.1195,
+                0.1915,
+                0.0972,
+                0.1559,
+                0.0284,
+                -0.0422,
+                -0.0670,
+                -0.0726,
+                0.0492,
+                0.0224,
+                -0.1032,
+                0.0045,
+                0.0192,
+                -0.0038,
+                0.0193,
+                -0.0394,
+                -0.0305,
+                -0.4021,
+                0.0003,
+                -0.0553,
+                0.0339,
+                -0.0108,
+                0.0001,
+                -0.0037,
+                -0.0105,
+                -0.0810,
+                -0.0938,
+                -0.0818,
+                -0.0383,
+                0.0345,
+                0.1180,
+                0.0356,
+                0.0796,
+                0.1368,
+                0.1689,
+                0.1334,
+                0.0438,
+                0.0708,
+                0.0371,
+                -0.0455,
+                0.0517,
+                0.0524,
+                0.1298,
+                0.1134,
+                0.0994,
+                0.0167,
+                0.0344,
+                -0.0055,
+                0.0901,
+                0.0708,
+                0.0047,
+                -0.0256,
+                0.0204,
+                0.0168,
+                0.0108,
+                -0.0029,
+                -0.0112,
+                0.0237,
+                0.0192,
+                -0.0052,
+                0.0558,
+                0.0164,
+                0.0186,
+                0.0606,
+                0.0795,
+                0.0899,
+                0.0732,
+                0.0841,
+                0.0089,
+                0.0175,
+                0.0042,
+                0.0485,
+                -0.0441,
+                0.0618,
+                0.0487,
+                -0.0315,
+                0.0675,
+            ],
+            [
+                0.0137,
+                0.0010,
+                -0.0146,
+                -0.0027,
+                0.0279,
+                0.0266,
+                0.0189,
+                0.0102,
+                0.0201,
+                -0.0420,
+                0.0287,
+                -0.0155,
+                0.0214,
+                0.0251,
+                0.0721,
+                0.0096,
+                0.0415,
+                -0.0106,
+                -0.0308,
+                0.0431,
+                -0.0185,
+                0.0268,
+                -0.0068,
+                0.0534,
+                0.0591,
+                -0.0004,
+                0.0504,
+                -0.0140,
+                0.0024,
+                -0.0136,
+                -0.0078,
+                0.0552,
+                0.0484,
+                0.0054,
+                0.0295,
+                0.0637,
+                -0.0158,
+                0.0301,
+                0.0464,
+                0.0251,
+                0.0172,
+                0.0424,
+                0.0381,
+                0.0508,
+                0.0739,
+                0.0270,
+                0.0078,
+                0.0049,
+                -0.0436,
+                0.0123,
+                -0.0688,
+                0.0537,
+                -0.0008,
+                0.0491,
+                -0.0269,
+                0.0169,
+                0.0034,
+                -0.0162,
+                -0.0430,
+                -0.0210,
+                -0.0963,
+                0.0179,
+                -0.0378,
+                0.0070,
+                0.0054,
+                0.0044,
+                -0.0089,
+                0.0010,
+                -0.0169,
+                0.0057,
+                -0.0254,
+                -0.0364,
+                -0.0006,
+                0.0337,
+                0.0036,
+                0.0315,
+                0.0252,
+                0.0153,
+                0.0373,
+                0.0854,
+                0.0455,
+                0.0250,
+                -0.0009,
+                -0.0038,
+                -0.0245,
+                0.0557,
+                0.0410,
+                0.0447,
+                0.0477,
+                0.0087,
+                0.0024,
+                0.0048,
+                0.0371,
+                0.0261,
+                -0.0139,
+                0.0145,
+                -0.0065,
+                0.0089,
+                0.0177,
+                -0.0092,
+                0.0020,
+                0.0144,
+                -0.0174,
+                -0.0014,
+                -0.0342,
+                -0.0283,
+                0.0802,
+                0.0102,
+                0.0526,
+                0.0682,
+                -0.0032,
+                -0.0242,
+                -0.0027,
+                0.0070,
+                -0.0337,
+                0.0363,
+                0.0132,
+                0.0879,
+                0.0097,
+                0.0149,
+            ],
+            [
+                -0.0333,
+                0.0042,
+                -0.0505,
+                0.0029,
+                -0.0233,
+                0.0128,
+                -0.0147,
+                0.0379,
+                -0.0120,
+                -0.0303,
+                -0.0044,
+                0.0055,
+                0.0031,
+                0.0246,
+                0.0748,
+                0.0550,
+                -0.0139,
+                0.0110,
+                0.0194,
+                -0.0199,
+                0.0083,
+                0.0274,
+                0.0047,
+                0.0468,
+                0.0490,
+                0.0067,
+                0.0161,
+                0.0219,
+                0.0079,
+                -0.0026,
+                -0.0007,
+                -0.0351,
+                0.0001,
+                0.0101,
+                -0.0012,
+                -0.0281,
+                -0.0067,
+                0.0418,
+                -0.0590,
+                0.0472,
+                0.0347,
+                0.0477,
+                0.0348,
+                -0.0122,
+                0.0707,
+                -0.0205,
+                0.0245,
+                0.0097,
+                -0.0005,
+                0.0020,
+                -0.0762,
+                0.0039,
+                -0.0480,
+                -0.0423,
+                -0.0283,
+                0.0230,
+                -0.0170,
+                0.0023,
+                -0.0268,
+                -0.0156,
+                -0.0504,
+                -0.0253,
+                -0.0136,
+                0.0106,
+                -0.0082,
+                0.0390,
+                -0.0277,
+                0.0213,
+                -0.0050,
+                -0.0167,
+                -0.0165,
+                0.0222,
+                0.0266,
+                0.0349,
+                0.0241,
+                0.0139,
+                0.0170,
+                0.0555,
+                0.0787,
+                0.0492,
+                0.0074,
+                0.0146,
+                0.0033,
+                -0.0295,
+                0.0136,
+                -0.0003,
+                0.0293,
+                -0.0217,
+                0.0166,
+                -0.0066,
+                0.0446,
+                -0.0021,
+                0.0509,
+                -0.0034,
+                0.0455,
+                -0.0068,
+                0.0269,
+                0.0195,
+                0.0341,
+                0.0107,
+                0.0115,
+                0.0177,
+                0.0200,
+                0.0576,
+                -0.0430,
+                0.0236,
+                -0.0042,
+                -0.0074,
+                0.0298,
+                -0.0258,
+                -0.0047,
+                -0.0026,
+                0.0261,
+                0.0298,
+                -0.0334,
+                -0.0614,
+                0.0272,
+                -0.0127,
+                -0.0010,
+                -0.0063,
+            ],
+            [
+                -0.0091,
+                -0.0054,
+                0.0123,
+                0.0066,
+                0.0124,
+                0.0109,
+                0.0340,
+                0.0435,
+                0.0120,
+                -0.0116,
+                0.0013,
+                -0.0166,
+                0.0254,
+                0.0352,
+                -0.0029,
+                0.0353,
+                0.0289,
+                0.0014,
+                0.0112,
+                0.0250,
+                0.0461,
+                0.0037,
+                0.0276,
+                0.0199,
+                0.0507,
+                -0.0079,
+                0.0075,
+                -0.0059,
+                -0.0216,
+                -0.0045,
+                0.0254,
+                -0.0160,
+                0.0527,
+                0.0078,
+                0.0654,
+                0.0138,
+                0.0490,
+                0.0050,
+                -0.0006,
+                0.0244,
+                0.0082,
+                0.0134,
+                0.0694,
+                0.0401,
+                0.0473,
+                0.0219,
+                -0.0051,
+                -0.0109,
+                0.0122,
+                -0.0283,
+                0.0030,
+                0.0314,
+                0.0079,
+                0.0169,
+                0.0051,
+                0.0201,
+                0.0017,
+                -0.0201,
+                -0.0330,
+                0.0118,
+                -0.1173,
+                -0.0293,
+                0.0010,
+                0.0075,
+                0.0065,
+                0.0294,
+                0.0125,
+                0.0249,
+                -0.0256,
+                0.0049,
+                0.0014,
+                -0.0160,
+                0.0017,
+                -0.0033,
+                0.0470,
+                0.0019,
+                0.0570,
+                0.0304,
+                0.0240,
+                0.0372,
+                -0.0056,
+                -0.0115,
+                0.0235,
+                -0.0307,
+                -0.0133,
+                0.0433,
+                0.0036,
+                -0.0095,
+                0.0077,
+                0.0004,
+                0.0145,
+                0.0119,
+                0.0186,
+                -0.0168,
+                0.0330,
+                0.0169,
+                -0.0204,
+                0.0213,
+                0.0215,
+                0.0138,
+                0.0192,
+                0.0150,
+                0.0232,
+                0.0714,
+                -0.0150,
+                0.0353,
+                0.0032,
+                0.0151,
+                0.0102,
+                0.0266,
+                0.0227,
+                0.0008,
+                0.0333,
+                0.0331,
+                0.0092,
+                0.0105,
+                0.0145,
+                0.0183,
+                0.0082,
+                0.0070,
+            ],
+        ],
+    ]
+
+    for i, mot in enumerate(pfms.keys()):
+        if i == 3:
+            break
+        ax[i, 1].set_ylim(-3, 3)
+        ax[i, 1].set_yticklabels([])
+        ax[i, 1].set_xticklabels([])
+        ax[i, 1].axhline(0, color="gray", linestyle="--", linewidth=1)
+        sns.lineplot(x=[i for i in range(5)], y=kpoints[i], ax=ax[i, 1], color=tab10[i])
+        sns.scatterplot(
+            x=[i for i in range(5)], y=kpoints[i], ax=ax[i, 1], color=tab10[i]
+        )
+        ax[i, 1].set_title(f"cluster-{i}")
+        ax[i, 1].set_ylabel(f"Acc. Z-score")
+
+        # Plot footprints
+        motlen = len(str(pfms[mot]).split("_")[-1])
+        for six, col in enumerate(tab10):
+            # ax[i,six+2].set_xlim(-100, 100)
+            ax[i, six + 2].axvline(
+                -np.ceil(motlen) / 2,
+                color="red",
+                alpha=0.4,
+                linestyle="--",
+                linewidth=1,
+            )
+            ax[i, six + 2].axvline(
+                np.ceil(motlen) / 2, color="red", alpha=0.4, linestyle="--", linewidth=1
             )
 
-        data.append(row)
-
-df = pd.DataFrame(data, columns=samples)
-
-# Z-score rows
-df_z = df.sub(df.mean(axis=1), axis=0)
-df_z = df_z.div(df_z.std(axis=1), axis=0)
-
-group_colors = sns.color_palette("tab10", n_groups)
-
-col_colors = []
-for i in range(n_groups):
-    col_colors.extend([group_colors[i]] * reps)
-
-sns.set_style("white")
-
-g = sns.clustermap(
-    df_z,
-    cmap="vlag",
-    row_cluster=True,
-    col_cluster=False,
-    method="average",
-    metric="euclidean",
-    figsize=(7, 7),
-    xticklabels=False,
-    yticklabels=False,
-    col_colors=col_colors,
-    center=0,
-    linewidths=0,
-    cbar_pos=(0.01, 0.85, 0.03, 0.2),
-    dendrogram_ratio=(0.15, 0.02)
-)
-
-# Labels
-g.ax_heatmap.set_xlabel("Samples", fontsize=12)
-g.ax_heatmap.set_ylabel("Features", fontsize=12)
-
-g.ax_heatmap.set_title("Likelihood-ratio test",
-             fontsize=18,
-             weight="bold",
-             pad=35)
-
-fig.savefig('results/example_lrt.png', dpi=300)
-fig.savefig('results/example_lrt.pdf', dpi=300)
-
-# mot enr #
-fig, axs = plt.subplots(figsize=(8,5), constrained_layout=True)
-
-n_groups = 5
-reps = 3
-
-pfms = dict([(m.id, m) for m in read_motifs(str(MOTFILES))])
-motlabels = [f"motif-{i}" for i,_ in enumerate(pfms)]
-motifs = [m for m in pfms.keys()]
-
-enrvals = np.random.gamma(shape=0.5, scale=1.0, size=(len(motifs), n_groups))
-
-axs.set_axis_off()
-gs = fig.add_gridspec(len(motifs),4)
-for i,mot in enumerate(pfms.keys()):
-    # Visualize motif
-    _x = fig.add_subplot(gs[i, 0:2])
-    pfms[mot].plot_logo(ax=_x, title=False, ylabel=True)
-    _x.set_axis_off()
-
-ax_hm = fig.add_subplot(gs[0:, 2:4], frameon=False)
-cax = ax_hm.imshow(enrvals, aspect='auto', cmap='Reds', origin='upper')
-
-ax_hm.set_yticks(np.arange(len(motlabels)))
-ax_hm.set_yticklabels(motlabels)
-
-cbar = fig.colorbar(cax, ax=ax_hm)
-cbar.set_label('log2(%TP/%FP)')
-
-ax_strip = inset_axes(ax_hm, width="100%", height="3%",
-                       loc="lower center",
-                       bbox_to_anchor=(0, 1.01, 1, 1),
-                       bbox_transform=ax_hm.transAxes,
-                       borderpad=0)
-
-ax_strip.imshow(
-    np.arange(n_groups).reshape(1, -1),
-    aspect="auto",
-    cmap=ListedColormap(tab10),
-)
-ax_strip.set_axis_off()
-ax_hm.set_xticks([])
-
-ax_hm.set_title("Motif Enrichment",
-             fontsize=18,
-             weight="bold",
-             pad=35)
-fig.savefig('results/example_motenr.png', dpi=300)
-fig.savefig('results/example_motenr.pdf', dpi=300)
-
-# footprint #
-fig, ax = plt.subplots(3, 7, figsize=(15, 5), constrained_layout=True)
-for row in ax:
-    for a in row[2:]:
-        a.sharey(ax[0, 2])
-
-def make_fingerprint(z, seed=None):
-    x   = np.linspace(-100, 100, 500)
-    rng = np.random.default_rng(seed)
-    amp = np.log1p(np.exp(z))
-    sigma_flank = 5
-    flank = (
-        np.exp(-((x - 10) ** 2) / (2 * sigma_flank ** 2)) +
-        np.exp(-((x + 10) ** 2) / (2 * sigma_flank ** 2))
-    )
-    sigma_dip = 5
-    dip = 0.6 * np.exp(-(x ** 2) / (2 * sigma_dip ** 2))
-
-    y = amp * (flank - dip)
-
-    noise = gaussian_filter1d(rng.normal(0, 0.04, len(x)), sigma=4)
-    y += amp * noise
-
-    return x, y
-
-
-# motifs
-for i,mot in enumerate(pfms.keys()):
-    # Plot motif
-    if i == 3:
-        break
-    pfms[mot].plot_logo(ax=ax[i, 0], title=False, ylabel=True)
-    ax[i,0].set_axis_off()
-    ax[i,0].set_title(motlabels[i])
-    # Plot footprints
-    
-    
-
-fig.suptitle("Footprinting",
-             fontsize=18,
-             weight="bold")
-
-# K's
-kpoints = [
-    [-1.26, -1.16,  0.14,  0.94,  1.34],
-    [ 1.78,  0.78, -0.02, -1.02, -1.52],
-    [-1.26,  0.34,  1.04,  0.94, -1.06],
-]
-
-# Footprint values - taken from ImmGen data
-fp_vals = [
-    [
-        [0.0066,0.0094,-0.0007,0.0079,0.0027,-0.0028,-0.0077,-0.0179,-0.0036,0.0149,0.0076,-0.0067,0.0024,0.0173,0.0113,-0.0056,0.0257,0.0046,-0.0054,-0.0033,0.0044,-0.0008,0.0141,-0.0147,0.0101,-0.0062,-0.0037,0.0090,0.0135,0.0023,-0.0010,0.0285,0.0022,0.0093,-0.0047,0.0115,-0.0030,-0.0057,0.0074,0.0042,0.0238,0.0217,-0.0056,0.0308,0.0082,0.0206,0.0304,0.0228,0.0049,0.0003,-0.0310,-0.0017,-0.0034,-0.0200,-0.0087,0.0003,0.0014,0.0022,-0.0054,-0.0027,-0.0269,-0.0058,-0.0063,0.0081,0.0036,0.0037,0.0036,-0.0105,-0.0105,0.0126,-0.0169,-0.0080,0.0177,0.0266,0.0150,0.0054,-0.0036,0.0099,0.0081,0.0426,0.0163,0.0016,0.0179,0.0026,0.0377,0.0075,0.0048,-0.0088,0.0081,0.0163,-0.0004,-0.0066,-0.0057,0.0111,0.0080,0.0045,0.0059,0.0186,0.0005,-0.0025,0.0011,-0.0054,-0.0053,0.0109,0.0068,0.0057,0.0048,0.0174,0.0082,-0.0010,0.0148,0.0009,0.0168,0.0055,0.0004,0.0047,0.0043,0.0062,-0.0032,0.0111],
-        [0.0032,0.0014,-0.0041,0.0057,0.0106,-0.0281,0.0148,0.0061,0.0017,-0.0043,0.0132,-0.0055,-0.0042,0.0075,0.0299,0.0223,0.0148,-0.0113,0.0113,0.0050,-0.0025,0.0089,0.0032,0.0165,0.0162,0.0035,-0.0117,-0.0030,-0.0238,0.0093,0.0213,0.0133,0.0118,0.0093,0.0187,0.0075,0.0226,-0.0061,0.0130,-0.0122,0.0321,0.0270,0.0168,0.0417,0.0468,0.0281,0.0090,0.0422,0.0005,-0.0177,-0.0369,-0.0106,-0.0199,-0.0048,-0.0127,0.0218,0.0028,0.0128,-0.0112,-0.0006,-0.1094,-0.0048,-0.0073,-0.0043,-0.0047,0.0175,-0.0084,0.0292,0.0071,-0.0046,-0.0470,0.0160,0.0384,0.0388,0.0007,0.0068,0.0208,0.0080,0.0385,0.0280,0.0319,0.0069,0.0188,-0.0105,0.0278,0.0250,0.0100,0.0037,0.0077,0.0489,-0.0126,0.0151,-0.0007,0.0133,0.0023,0.0141,0.0162,0.0192,-0.0247,0.0104,0.0028,0.0254,0.0071,0.0317,0.0371,0.0289,0.0018,0.0126,0.0055,0.0024,-0.0010,0.0263,0.0099,0.0342,0.0197,-0.0063,-0.0131,0.0034,-0.0097,0.0266],
-        [0.0296,-0.0318,0.0143,-0.0128,0.0193,-0.0032,-0.0024,-0.0084,0.0113,0.0001,0.0069,0.0050,0.0021,0.0240,0.0138,0.0237,0.0055,0.0094,0.0070,0.0145,0.0162,0.0124,0.0176,-0.0146,-0.0159,0.0193,-0.0082,0.0307,0.0267,0.0209,0.0371,0.0378,0.0166,0.0052,0.0276,0.0394,-0.0205,-0.0083,0.0168,-0.0084,0.0475,0.0448,0.0074,0.0306,0.0175,0.0317,0.0236,0.0470,0.0035,-0.0107,-0.0700,0.0188,0.0246,-0.0106,-0.0006,0.0017,0.0025,-0.0014,-0.0017,-0.0116,-0.1645,-0.0040,-0.0146,0.0227,0.0044,0.0235,-0.0163,0.0031,-0.0088,0.0102,-0.0410,0.0003,-0.0124,0.0329,0.0257,0.0044,0.0484,0.0369,0.0987,0.0617,0.0646,-0.0115,0.0394,0.0509,0.0645,0.0060,-0.0002,0.0202,0.0188,0.0247,0.0134,0.0244,-0.0046,-0.0068,0.0357,0.0190,0.0475,0.0304,0.0239,0.0102,-0.0121,0.0091,-0.0286,0.0006,0.0264,-0.0066,0.0116,0.0132,-0.0161,0.0024,-0.0222,0.0015,0.0157,0.0262,-0.0051,0.0049,-0.0092,0.0268,0.0177,0.0299],
-        [0.0455,-0.0099,0.0104,0.0105,0.0116,-0.0028,0.0174,0.0197,0.0056,0.0328,0.0325,0.0293,-0.0098,0.0324,-0.0023,0.0043,0.0124,0.0385,0.0192,0.0087,0.0184,-0.0216,0.0167,0.0009,-0.0007,0.0260,0.0129,-0.0162,0.0251,0.0102,-0.0165,0.0449,0.0217,0.0314,0.0406,0.0365,0.0154,0.0101,0.0029,0.0471,0.0177,0.0755,0.0402,0.0648,0.0073,0.0759,0.0489,0.0139,0.0220,0.0233,-0.0552,0.0253,-0.0327,-0.0032,-0.0241,-0.0036,0.0095,-0.0090,-0.0207,-0.0091,-0.1627,-0.0146,-0.0300,0.0013,-0.0045,0.0089,0.0038,-0.0392,0.0114,0.0084,-0.0082,0.0247,0.0406,0.0367,0.0560,0.0087,0.0395,0.0358,0.0223,0.0503,0.0685,0.0057,0.0466,0.0257,0.0865,0.0345,0.0336,-0.0216,0.0645,0.0220,-0.0127,0.0218,0.0027,0.0369,0.0449,0.0151,-0.0128,0.0189,0.0481,0.0050,0.0202,0.0242,0.0172,0.0239,0.0350,0.0187,0.0328,-0.0035,0.0175,0.0180,-0.0251,0.0214,0.0209,0.0500,0.0177,-0.0048,0.0053,0.0116,0.0062,0.0496],
-        [0.0388,0.0045,0.0186,0.1045,-0.0073,-0.0433,0.0378,-0.0403,0.0338,0.0003,0.1188,-0.0042,0.0258,0.0444,0.1056,0.0151,0.0324,0.0585,0.0794,0.0058,0.0582,0.0665,0.0531,0.0439,0.1022,0.0627,0.0455,-0.0057,0.0236,0.1902,0.0137,0.2473,0.1629,0.1435,0.1828,0.0616,0.0820,0.0235,0.0895,0.1416,0.2029,0.1420,0.2176,0.2263,0.1817,0.1698,0.0037,0.0781,-0.0240,-0.0920,-0.2370,-0.0168,-0.0636,0.0972,0.0427,0.0244,-0.0095,0.0399,-0.0384,-0.0458,-0.4805,-0.0633,-0.0006,0.0415,-0.0112,0.0932,-0.0315,-0.0394,-0.0736,-0.0292,-0.1169,-0.0675,0.1151,0.0998,-0.0138,0.2135,0.2285,0.1922,0.2604,0.2451,0.2846,0.1109,0.0950,0.1187,0.1921,0.1691,0.0679,0.1329,0.1252,0.1282,0.0661,0.1293,0.0734,-0.0059,0.0157,0.1326,0.0489,0.0195,0.0819,0.0701,0.0456,0.0056,0.0639,0.0709,0.0761,0.0140,0.0138,0.0868,-0.0209,0.0829,0.0962,0.1219,0.0861,0.0853,0.0963,-0.0006,0.0616,0.0842,0.0376,0.1176],
-        [0.0685,0.0313,0.0471,0.0908,-0.0022,0.0088,0.0487,0.0129,0.0652,0.0583,0.0631,0.0269,0.0660,0.0525,0.1093,0.0290,0.0164,0.0105,0.0675,0.0259,0.0762,0.0678,0.0450,0.0470,0.0482,0.0392,0.0185,-0.0222,0.0435,0.1011,0.0238,0.1570,0.1959,0.1214,0.1156,0.1192,0.0806,0.0456,0.0123,0.1310,0.2050,0.1636,0.1281,0.2184,0.1320,0.1181,0.0568,0.0858,0.0664,0.0571,-0.1064,-0.0274,0.0197,0.0301,0.0447,0.0297,-0.0037,0.0178,0.0078,-0.0445,-0.2705,-0.0145,-0.0106,0.0127,0.0071,0.0490,0.0021,0.0264,-0.0249,0.0512,-0.0580,-0.0088,0.1115,0.0642,0.0500,0.1232,0.0691,0.1535,0.2109,0.1486,0.1601,0.0548,0.0793,0.0442,0.1487,0.1517,0.1149,0.0897,0.1292,0.1203,0.0816,0.0697,0.0136,0.0891,0.0800,0.0682,0.0088,0.0952,0.0530,0.0773,0.0238,0.0451,0.0507,0.0910,0.0561,0.0476,0.1057,0.0489,0.0120,0.0855,0.0521,0.0658,0.0886,0.1000,0.0493,0.0787,0.0679,0.0808,-0.0120,0.0934]
-    ],
-    [
-        [0.1850,0.0932,0.1332,0.1072,0.0627,0.0950,0.0744,0.0552,0.0116,0.0546,0.1675,0.0211,0.0957,0.0706,0.1262,0.0944,0.0292,0.0080,-0.0353,0.0412,0.0585,-0.0287,0.1144,0.0565,0.0605,0.1268,0.0698,0.0505,0.0307,0.0637,0.0790,0.0650,0.0789,0.0945,0.0652,0.1137,0.0803,0.0771,0.0752,0.1199,0.1194,0.1189,0.1033,0.0819,0.0826,0.1276,0.0723,0.0514,0.0627,0.0168,-0.0953,0.0500,0.0558,0.1122,0.0331,0.1080,0.0305,0.0343,0.0611,0.0074,-0.2073,0.0501,0.0276,0.0761,0.0531,0.0900,0.0483,0.0776,0.0094,0.0805,-0.0592,0.1011,0.1174,0.1861,0.0362,0.0737,0.1772,0.0020,0.0936,0.1816,0.0764,0.0674,0.1222,0.0422,0.1074,0.1176,0.0986,0.0980,0.1143,0.1153,0.0600,0.0390,0.1372,0.0702,0.1143,-0.0260,0.1335,0.0688,0.0437,0.0911,0.0378,0.0306,0.0251,0.0616,0.0632,0.0824,0.0153,0.0094,0.1128,0.1152,0.0153,0.1141,0.0048,0.0387,0.0151,0.0879,-0.0036,0.0601,0.0660,0.0004],
-        [0.0722,0.0728,0.0161,0.0349,0.0147,0.0612,0.0014,0.0101,-0.0263,0.0033,-0.0025,-0.0213,-0.0007,0.0137,0.0222,0.0243,-0.0224,-0.0381,0.0182,0.0300,-0.0029,0.0254,0.0074,0.0121,0.0136,0.0321,-0.0208,0.0093,0.0150,-0.0006,0.0357,0.0427,0.0826,0.0659,0.0672,-0.0026,0.0123,0.0450,0.0292,0.0626,0.0337,0.0184,0.0207,0.0373,0.0145,0.0083,0.0133,0.0252,-0.0499,-0.0292,-0.0475,-0.0237,-0.0182,0.0141,-0.0154,0.0171,0.0036,0.0071,0.0170,-0.0417,-0.1190,0.0271,-0.0109,0.0022,0.0148,0.0133,-0.0159,0.0197,-0.0099,-0.0048,-0.0462,0.0118,-0.0418,-0.0079,0.0541,-0.0131,0.0143,0.0481,0.0221,0.0337,0.0481,0.0058,0.0412,0.0126,0.0123,0.0617,0.0297,0.0668,0.0374,0.0263,0.0002,-0.0013,0.0044,0.0289,-0.0105,-0.0145,0.0285,-0.0225,-0.0165,0.0374,0.0246,-0.0091,0.0228,-0.0138,0.0164,-0.0209,-0.0050,-0.0442,0.0167,0.0312,0.0496,0.0278,-0.0081,-0.0071,-0.0052,0.0224,0.0110,-0.0008,0.0216,-0.0011],
-        [0.0132,0.0064,0.0350,0.0095,0.0131,0.0127,-0.0171,0.0123,-0.0318,-0.0065,-0.0143,-0.0233,0.0247,-0.0065,0.0234,0.0176,-0.0181,0.0097,-0.0265,0.0047,-0.0004,-0.0227,0.0005,0.0021,-0.0057,0.0116,0.0015,0.0272,0.0053,-0.0037,0.0049,-0.0134,0.0077,0.0195,-0.0081,0.0140,0.0110,0.0291,0.0276,-0.0109,0.0086,0.0482,0.0146,0.0254,0.0315,0.0426,0.0165,0.0106,-0.0130,-0.0169,0.0114,-0.0141,0.0004,-0.0010,-0.0084,-0.0357,-0.0101,-0.0187,-0.0074,-0.0150,-0.0575,0.0003,-0.0172,0.0121,-0.0028,0.0233,0.0141,0.0195,-0.0307,0.0087,-0.0138,0.0287,-0.0106,-0.0080,0.0110,0.0113,-0.0102,0.0162,0.0051,0.0229,0.0098,0.0149,0.0065,0.0144,0.0390,0.0282,-0.0046,0.0066,0.0241,0.0137,0.0044,0.0221,-0.0321,-0.0124,0.0118,0.0078,0.0303,-0.0021,-0.0094,-0.0167,0.0073,-0.0006,-0.0086,-0.0118,0.0376,0.0091,-0.0030,0.0035,0.0353,-0.0262,0.0067,0.0401,0.0227,-0.0221,0.0098,-0.0088,-0.0129,-0.0086,0.0088,-0.0253],
-        [0.0488,-0.0179,0.0087,0.0182,0.0166,-0.0130,0.0208,0.0019,0.0091,0.0032,-0.0035,-0.0049,0.0013,-0.0092,0.0221,0.0260,0.0058,0.0100,-0.0065,-0.0093,-0.0070,0.0059,-0.0053,0.0036,0.0022,-0.0017,-0.0123,0.0037,0.0176,-0.0110,-0.0031,-0.0020,0.0059,0.0477,0.0204,-0.0094,-0.0023,-0.0035,0.0178,0.0201,0.0312,0.0110,-0.0076,-0.0031,0.0133,0.0104,0.0275,0.0123,0.0035,-0.0075,-0.0027,-0.0117,-0.0110,0.0051,-0.0036,0.0058,0.0015,0.0044,-0.0047,0.0014,-0.0837,-0.0039,-0.0013,0.0121,-0.0115,0.0112,-0.0193,-0.0076,-0.0183,0.0092,0.0069,0.0170,0.0021,0.0424,-0.0087,0.0104,-0.0105,-0.0244,-0.0022,0.0207,-0.0000,-0.0050,0.0209,0.0188,0.0095,-0.0182,0.0006,0.0140,0.0075,-0.0314,0.0036,0.0168,-0.0045,-0.0097,-0.0076,0.0237,0.0077,-0.0013,-0.0046,0.0363,0.0108,0.0236,0.0148,0.0001,-0.0080,0.0163,0.0292,-0.0167,0.0197,0.0164,0.0011,-0.0356,-0.0279,0.0104,0.0018,-0.0004,-0.0047,0.0000,-0.0060,0.0013],
-        [0.0129,0.0109,0.0119,-0.0026,0.0034,0.0093,-0.0161,-0.0274,-0.0058,0.0210,0.0146,-0.0009,0.0073,0.0340,-0.0121,0.0115,-0.0020,0.0013,-0.0118,0.0029,0.0182,-0.0089,0.0027,0.0136,0.0013,0.0022,-0.0057,-0.0185,-0.0138,0.0084,0.0032,0.0121,-0.0063,0.0232,0.0041,0.0084,0.0065,-0.0178,0.0078,-0.0251,0.0211,0.0215,0.0084,0.0050,0.0024,0.0052,0.0114,0.0053,-0.0108,-0.0010,-0.0312,0.0103,-0.0087,0.0112,0.0041,-0.0055,-0.0046,0.0006,0.0006,-0.0251,-0.0906,-0.0090,-0.0037,0.0128,-0.0024,-0.0066,-0.0145,-0.0122,0.0042,-0.0158,-0.0150,0.0059,0.0033,0.0010,0.0169,0.0110,0.0040,0.0069,0.0024,0.0156,0.0061,0.0192,-0.0012,0.0014,0.0001,-0.0007,0.0069,0.0215,-0.0054,-0.0021,-0.0115,0.0065,-0.0149,0.0107,0.0135,-0.0094,-0.0113,0.0098,-0.0040,-0.0020,0.0036,0.0064,0.0044,-0.0102,-0.0111,-0.0092,-0.0024,-0.0077,0.0041,-0.0094,0.0087,-0.0019,0.0023,-0.0007,-0.0029,-0.0011,0.0167,-0.0099,0.0203,-0.0024],
-        [0.0065,0.0222,0.0106,0.0041,-0.0122,0.0028,-0.0009,0.0105,-0.0157,0.0009,0.0312,0.0199,-0.0074,-0.0061,0.0238,0.0006,-0.0108,0.0268,0.0154,-0.0091,-0.0042,-0.0046,0.0162,0.0189,0.0181,0.0110,0.0186,-0.0023,0.0165,-0.0112,0.0170,0.0020,0.0056,-0.0045,0.0177,0.0084,0.0153,-0.0043,0.0238,0.0425,-0.0039,0.0009,0.0326,0.0363,0.0137,0.0093,0.0320,0.0044,0.0023,-0.0198,-0.0389,-0.0151,-0.0212,-0.0296,-0.0080,0.0195,-0.0017,-0.0020,-0.0101,-0.0202,-0.0716,-0.0047,-0.0135,0.0001,-0.0020,-0.0078,0.0006,-0.0155,-0.0029,0.0165,-0.0081,-0.0005,0.0046,0.0273,-0.0186,0.0040,0.0435,0.0265,0.0062,0.0201,0.0176,0.0054,0.0194,0.0227,0.0267,0.0060,0.0206,0.0354,-0.0093,0.0084,0.0223,0.0012,0.0072,-0.0081,0.0094,0.0109,0.0170,0.0190,0.0081,-0.0112,0.0069,-0.0013,0.0252,-0.0164,-0.0061,-0.0247,-0.0022,0.0047,0.0146,0.0153,0.0213,-0.0014,0.0143,-0.0098,-0.0050,0.0088,0.0141,-0.0156,0.0147,-0.0075]
-    ],
-    [
-        [0.0039,-0.0038,-0.0057,0.0118,0.0086,-0.0259,0.0067,-0.0091,0.0015,-0.0047,-0.0082,-0.0056,-0.0068,0.0341,-0.0019,-0.0008,-0.0050,0.0074,0.0080,0.0095,0.0134,-0.0189,0.0133,0.0006,0.0140,-0.0161,-0.0059,-0.0055,0.0043,-0.0083,0.0050,0.0145,0.0024,0.0136,0.0136,-0.0148,-0.0163,0.0014,-0.0056,0.0058,-0.0015,0.0221,0.0152,0.0348,-0.0000,-0.0039,-0.0057,-0.0013,0.0107,-0.0238,-0.0108,0.0058,-0.0071,0.0204,0.0174,0.0121,0.0021,-0.0013,-0.0083,0.0235,-0.0164,-0.0081,0.0010,-0.0007,-0.0047,0.0174,-0.0056,0.0093,0.0125,-0.0117,-0.0244,-0.0077,-0.0292,0.0217,0.0198,0.0138,0.0111,0.0144,0.0091,-0.0170,-0.0003,0.0230,-0.0083,0.0022,0.0113,0.0063,-0.0201,0.0161,-0.0170,0.0075,0.0099,0.0143,-0.0052,-0.0160,0.0043,0.0060,-0.0077,0.0071,-0.0003,0.0106,-0.0053,-0.0010,0.0017,-0.0108,0.0043,-0.0131,-0.0157,0.0353,0.0010,-0.0103,-0.0083,0.0005,0.0210,0.0128,0.0193,-0.0031,-0.0046,0.0266,-0.0104,-0.0008],
-        [0.0675,0.0431,-0.0084,0.0455,0.0320,0.0067,-0.0150,0.0314,0.0369,-0.0236,0.0609,0.0098,0.0984,0.0948,0.0431,0.0432,0.1220,0.0677,0.0170,-0.0341,0.0291,0.0504,0.0086,0.0272,0.0282,-0.0070,-0.0106,0.0280,0.0800,0.0129,0.0751,0.0354,0.0749,0.0581,0.0492,0.0537,0.0354,0.0196,0.0757,0.0464,0.0118,0.1018,0.1015,0.0931,0.1314,0.0074,0.0129,0.0670,-0.0021,0.0072,-0.1388,0.0559,-0.0222,-0.0285,-0.0272,-0.0165,-0.0073,0.0281,-0.0252,0.0344,-0.3043,-0.0635,-0.0241,0.0007,0.0323,-0.0030,-0.0320,-0.0074,-0.0611,-0.0271,-0.0401,-0.0888,0.0978,0.0347,0.0554,0.0055,0.0666,0.1138,0.1500,0.0687,0.1461,0.0368,0.0199,-0.0591,0.0396,0.0202,0.0780,0.0773,0.0034,-0.0508,0.0232,-0.0120,0.0327,0.0141,0.0503,0.0289,0.0278,0.1631,0.1270,0.0044,-0.0360,0.0794,0.1005,0.0201,0.0202,0.0455,0.0458,0.0290,0.1631,0.0607,0.0002,0.0445,0.0610,-0.0133,0.0656,-0.0371,0.0314,0.1216,0.0733,-0.0193],
-        [0.0470,-0.0530,-0.0351,0.0104,0.0414,0.0436,0.0420,0.1091,-0.0379,0.0398,0.0649,0.0243,0.0500,0.0834,-0.0081,0.0514,0.0029,0.0415,0.0192,0.0135,0.0798,-0.0019,0.0414,-0.0134,0.0297,-0.0025,-0.0152,-0.0376,0.0459,0.0199,0.0179,0.0126,-0.0044,0.0516,0.0829,0.0883,0.0633,0.0747,0.0101,0.0842,0.1443,0.1234,0.1577,0.1195,0.1915,0.0972,0.1559,0.0284,-0.0422,-0.0670,-0.0726,0.0492,0.0224,-0.1032,0.0045,0.0192,-0.0038,0.0193,-0.0394,-0.0305,-0.4021,0.0003,-0.0553,0.0339,-0.0108,0.0001,-0.0037,-0.0105,-0.0810,-0.0938,-0.0818,-0.0383,0.0345,0.1180,0.0356,0.0796,0.1368,0.1689,0.1334,0.0438,0.0708,0.0371,-0.0455,0.0517,0.0524,0.1298,0.1134,0.0994,0.0167,0.0344,-0.0055,0.0901,0.0708,0.0047,-0.0256,0.0204,0.0168,0.0108,-0.0029,-0.0112,0.0237,0.0192,-0.0052,0.0558,0.0164,0.0186,0.0606,0.0795,0.0899,0.0732,0.0841,0.0089,0.0175,0.0042,0.0485,-0.0441,0.0618,0.0487,-0.0315,0.0675],
-        [0.0137,0.0010,-0.0146,-0.0027,0.0279,0.0266,0.0189,0.0102,0.0201,-0.0420,0.0287,-0.0155,0.0214,0.0251,0.0721,0.0096,0.0415,-0.0106,-0.0308,0.0431,-0.0185,0.0268,-0.0068,0.0534,0.0591,-0.0004,0.0504,-0.0140,0.0024,-0.0136,-0.0078,0.0552,0.0484,0.0054,0.0295,0.0637,-0.0158,0.0301,0.0464,0.0251,0.0172,0.0424,0.0381,0.0508,0.0739,0.0270,0.0078,0.0049,-0.0436,0.0123,-0.0688,0.0537,-0.0008,0.0491,-0.0269,0.0169,0.0034,-0.0162,-0.0430,-0.0210,-0.0963,0.0179,-0.0378,0.0070,0.0054,0.0044,-0.0089,0.0010,-0.0169,0.0057,-0.0254,-0.0364,-0.0006,0.0337,0.0036,0.0315,0.0252,0.0153,0.0373,0.0854,0.0455,0.0250,-0.0009,-0.0038,-0.0245,0.0557,0.0410,0.0447,0.0477,0.0087,0.0024,0.0048,0.0371,0.0261,-0.0139,0.0145,-0.0065,0.0089,0.0177,-0.0092,0.0020,0.0144,-0.0174,-0.0014,-0.0342,-0.0283,0.0802,0.0102,0.0526,0.0682,-0.0032,-0.0242,-0.0027,0.0070,-0.0337,0.0363,0.0132,0.0879,0.0097,0.0149],
-        [-0.0333,0.0042,-0.0505,0.0029,-0.0233,0.0128,-0.0147,0.0379,-0.0120,-0.0303,-0.0044,0.0055,0.0031,0.0246,0.0748,0.0550,-0.0139,0.0110,0.0194,-0.0199,0.0083,0.0274,0.0047,0.0468,0.0490,0.0067,0.0161,0.0219,0.0079,-0.0026,-0.0007,-0.0351,0.0001,0.0101,-0.0012,-0.0281,-0.0067,0.0418,-0.0590,0.0472,0.0347,0.0477,0.0348,-0.0122,0.0707,-0.0205,0.0245,0.0097,-0.0005,0.0020,-0.0762,0.0039,-0.0480,-0.0423,-0.0283,0.0230,-0.0170,0.0023,-0.0268,-0.0156,-0.0504,-0.0253,-0.0136,0.0106,-0.0082,0.0390,-0.0277,0.0213,-0.0050,-0.0167,-0.0165,0.0222,0.0266,0.0349,0.0241,0.0139,0.0170,0.0555,0.0787,0.0492,0.0074,0.0146,0.0033,-0.0295,0.0136,-0.0003,0.0293,-0.0217,0.0166,-0.0066,0.0446,-0.0021,0.0509,-0.0034,0.0455,-0.0068,0.0269,0.0195,0.0341,0.0107,0.0115,0.0177,0.0200,0.0576,-0.0430,0.0236,-0.0042,-0.0074,0.0298,-0.0258,-0.0047,-0.0026,0.0261,0.0298,-0.0334,-0.0614,0.0272,-0.0127,-0.0010,-0.0063],
-        [-0.0091,-0.0054,0.0123,0.0066,0.0124,0.0109,0.0340,0.0435,0.0120,-0.0116,0.0013,-0.0166,0.0254,0.0352,-0.0029,0.0353,0.0289,0.0014,0.0112,0.0250,0.0461,0.0037,0.0276,0.0199,0.0507,-0.0079,0.0075,-0.0059,-0.0216,-0.0045,0.0254,-0.0160,0.0527,0.0078,0.0654,0.0138,0.0490,0.0050,-0.0006,0.0244,0.0082,0.0134,0.0694,0.0401,0.0473,0.0219,-0.0051,-0.0109,0.0122,-0.0283,0.0030,0.0314,0.0079,0.0169,0.0051,0.0201,0.0017,-0.0201,-0.0330,0.0118,-0.1173,-0.0293,0.0010,0.0075,0.0065,0.0294,0.0125,0.0249,-0.0256,0.0049,0.0014,-0.0160,0.0017,-0.0033,0.0470,0.0019,0.0570,0.0304,0.0240,0.0372,-0.0056,-0.0115,0.0235,-0.0307,-0.0133,0.0433,0.0036,-0.0095,0.0077,0.0004,0.0145,0.0119,0.0186,-0.0168,0.0330,0.0169,-0.0204,0.0213,0.0215,0.0138,0.0192,0.0150,0.0232,0.0714,-0.0150,0.0353,0.0032,0.0151,0.0102,0.0266,0.0227,0.0008,0.0333,0.0331,0.0092,0.0105,0.0145,0.0183,0.0082,0.0070],
-    ],
-]
-
-for i, mot in enumerate(pfms.keys()):
-    if i ==3:
-        break
-    ax[i,1].set_ylim(-3, 3)
-    ax[i,1].set_yticklabels([])
-    ax[i,1].set_xticklabels([])
-    ax[i,1].axhline(0, color="gray", linestyle="--", linewidth=1)
-    sns.lineplot(
-        x=[i for i in range(5)],
-        y=kpoints[i],
-        ax=ax[i,1],
-        color=tab10[i]
-    )
-    sns.scatterplot(
-        x=[i for i in range(5)],
-        y=kpoints[i],
-        ax=ax[i,1],
-        color=tab10[i]
-    )
-    ax[i,1].set_title(f"cluster-{i}")
-    ax[i,1].set_ylabel(f"Acc. Z-score")
-
-    # Plot footprints
-    motlen = len(str(pfms[mot]).split("_")[-1])
-    for six, col in enumerate(tab10):
-        #ax[i,six+2].set_xlim(-100, 100)
-        ax[i,six+2].axvline(-np.ceil(motlen)/2, color="red", alpha=0.4, linestyle="--", linewidth=1)
-        ax[i,six+2].axvline(np.ceil(motlen)/2, color="red", alpha=0.4, linestyle="--", linewidth=1)
-        
-        sns.lineplot(
-            x=[i for i in range(-60, 60 ,1)],
-            y=fp_vals[i][six],
-            ax=ax[i,six+2]
-        )
-        ax[i, six+2].set_xticklabels([])
-        ax[i, six+2].set_yticklabels([])
-fig.savefig('results/example_footprint.png', dpi=300)
-fig.savefig('results/example_footprint.pdf', dpi=300)
+            sns.lineplot(
+                x=[i for i in range(-60, 60, 1)], y=fp_vals[i][six], ax=ax[i, six + 2]
+            )
+            ax[i, six + 2].set_xticklabels([])
+            ax[i, six + 2].set_yticklabels([])
+    fig.savefig("results/example_footprint.png", dpi=300)
+    fig.savefig("results/example_footprint.pdf", dpi=300)
