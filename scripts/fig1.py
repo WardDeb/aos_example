@@ -12,7 +12,7 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from scipy.ndimage import gaussian_filter1d
 from scipy.stats import gaussian_kde
 
-Path("results").mkdir(exist_ok=True)
+Path("results/fig1/").mkdir(exist_ok=True, parents=True)
 MOTFILES = "data/example/motifs.pfm"
 
 # QC - plot
@@ -320,8 +320,8 @@ if True:
     for ax in axes:
         ax.grid(False)
         ax.tick_params(length=5, width=1)
-    fig.savefig("results/example_time.png", dpi=300)
-    fig.savefig("results/example_time.pdf", dpi=300)
+    fig.savefig("results/fig1/example_time.png", dpi=300)
+    fig.savefig("results/fig1/example_time.pdf", dpi=300)
 
 # twogroup - plot
 if True:
@@ -406,8 +406,8 @@ if True:
     sns.despine()
     ax.grid(False)
     ax.set_title("Two-group comparison", fontsize=18, weight="bold", pad=18)
-    fig.savefig("results/example_twogroup.png", dpi=300)
-    fig.savefig("results/example_twogroup.pdf", dpi=300)
+    fig.savefig("results/fig1/example_twogroup.png", dpi=300)
+    fig.savefig("results/fig1/example_twogroup.pdf", dpi=300)
 
 
 # LRT - plot
@@ -475,8 +475,8 @@ if True:
 
     g.ax_heatmap.set_title("Likelihood-ratio test", fontsize=18, weight="bold", pad=35)
 
-    g.savefig("results/example_lrt.png", dpi=300)
-    g.savefig("results/example_lrt.pdf", dpi=300)
+    g.savefig("results/fig1/example_lrt.png", dpi=300)
+    g.savefig("results/fig1/example_lrt.pdf", dpi=300)
 
 # motenr - plot
 if True:
@@ -527,8 +527,8 @@ if True:
     ax_hm.set_xticks([])
 
     ax_hm.set_title("Motif Enrichment", fontsize=18, weight="bold", pad=35)
-    fig.savefig("results/example_motenr.png", dpi=300)
-    fig.savefig("results/example_motenr.pdf", dpi=300)
+    fig.savefig("results/fig1/example_motenr.png", dpi=300)
+    fig.savefig("results/fig1/example_motenr.pdf", dpi=300)
 
 # footprint - plot
 if True:
@@ -2814,5 +2814,5 @@ if True:
             )
             ax[i, six + 2].set_xticklabels([])
             ax[i, six + 2].set_yticklabels([])
-    fig.savefig("results/example_footprint.png", dpi=300)
-    fig.savefig("results/example_footprint.pdf", dpi=300)
+    fig.savefig("results/fig1/example_footprint.png", dpi=300)
+    fig.savefig("results/fig1/example_footprint.pdf", dpi=300)

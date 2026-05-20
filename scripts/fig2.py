@@ -135,8 +135,10 @@ sns.barplot(
 )
 ax[1].tick_params(axis="x", labelrotation=90)
 ax[1].set(xlabel="", ylabel="")
+tick_positions = ax[1].get_xticks()
 old_labels = ax[1].get_xticklabels()
 new_labels = [sam_2_lab[sample.get_text()] for sample in old_labels]
+ax[1].set_xticks(tick_positions)
 ax[1].set_xticklabels(new_labels)
 
 ########################################## PCA  ###############################################################
@@ -212,9 +214,11 @@ ax[3].legend_.remove()
 
 ########################################## MAplot ###############################################################
 
-lrt = pd.read_csv("data/immgen/celltype_lrt_lrt_edgeR.tsv", sep="\t")
+lrt = pd.read_csv("data/immgen/celltype_lrt_sig_peaks_kmeans.tsv", sep="\t")
 lrt = lrt[lrt["FDR"] < 1e-10]
 peaks = lrt["peak_id"]
+lrt.index = peaks
+
 counts = pd.read_csv("data/immgen/counts.tsv", sep="\t")
 counts.index = (
     counts["#chr"].astype(str)
@@ -240,7 +244,9 @@ cg = sns.clustermap(
 )
 log_clustered = cg.data2d
 col_order = cg.dendrogram_col.reordered_ind
+row_order = cg.dendrogram_row.reordered_ind
 new_xticklabels = log.columns[col_order]
+clusters = lrt.iloc[row_order]["k"]
 plt.close(cg.fig)
 sns.heatmap(
     log_clustered,
@@ -259,11 +265,28 @@ sns.heatmap(
 col_colors_rgb = np.array(
     [to_rgb(c) for c in [pca_colors[c] for c in new_xticklabels]]
 ).reshape(1, -1, 3)
-ax_col = inset_axes(ax[4], width="100%", height="5%", loc="upper left", borderpad=0)
+ax_col = inset_axes(ax[4], width="100%", height="3%", loc="upper left", borderpad=0.5)
 ax_col.imshow(col_colors_rgb, aspect="auto")
 ax_col.set_xticks([])
 ax_col.set_yticks([])
 ax_col.set_frame_on(False)
+
+kcolors = {
+    0: (255, 127, 14),  # Orange
+    1: (44, 160, 44),  # Green
+    2: (214, 39, 40),  # Red
+    3: (148, 103, 189),  # Purple
+    4: (140, 86, 75),  # Brown
+}
+kcolors_rgb = np.array([np.array(kcolors[int(c)]) / 255 for c in clusters]).reshape(
+    -1, 1, 3
+)
+# Row colorbar
+ax_row = inset_axes(ax[4], width="3%", height="100%", loc="lower left", borderpad=0.5)
+ax_row.imshow(kcolors_rgb, aspect="auto")
+ax_row.set_xticks([])
+ax_row.set_yticks([])
+ax_row.set_frame_on(False)
 
 ## LABELS ##
 title_font = mpl.rcParams["axes.titlesize"]
