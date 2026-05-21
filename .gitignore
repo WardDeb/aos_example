@@ -211,3 +211,4 @@ __marimo__/
 _ship_data.py
 # macos
 *.DS_Store*
+*.ipynb
