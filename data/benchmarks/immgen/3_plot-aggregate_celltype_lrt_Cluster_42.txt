@@ -1,2 +1,2 @@
 s	h:m:s	max_rss	max_vms	max_uss	max_pss	io_in	io_out	mean_load	cpu_time
-18.95	0:00:18	NA	NA	NA	NA	NA	NA	NA	NA
+25.19	0:00:25	284.70	863.07	248.81	250.68	2.91	0.47	21.21	23.62
