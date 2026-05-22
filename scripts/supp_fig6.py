@@ -9,10 +9,9 @@ from gimmemotifs.motif import read_motifs
 from scipy.cluster.hierarchy import leaves_list, linkage
 
 with open("parameters.toml", "rb") as f:
-    cfg = tomllib.load(f)
-
-sd_cutoff = cfg["sd_cutoff"]
-motif_labels = cfg["motif_labels"]
+    params = tomllib.load(f)
+    sd_cutoff = params["sd_cutoff"]
+    motif_labels = params["motif_labels"]
 
 preT = pd.read_table("data/immgen/motifs/preT_fimo.tsv", sep="\t", comment="#")
 T = pd.read_table("data/immgen/motifs/T_fimo.tsv", sep="\t", comment="#")

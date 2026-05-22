@@ -15,12 +15,12 @@ from scipy import stats
 from scipy.cluster.hierarchy import leaves_list, linkage
 
 with open("parameters.toml", "rb") as f:
-    cfg = tomllib.load(f)
-kcolors = cfg["lrt_kcolors"]
-klabels = cfg["lrt_klabels"]
-pca_colors = cfg["immgen_pca_colors"]
-padj_cutoff = cfg["lrt_padj_cutoff"]
-motif_labels = cfg["motif_labels"]
+    params = tomllib.load(f)
+    kcolors = params["lrt_kcolors"]
+    klabels = params["lrt_klabels"]
+    pca_colors = params["immgen_pca_colors"]
+    padj_cutoff = params["lrt_padj_cutoff"]
+    motif_labels = params["motif_labels"]
 
 
 def len_from_peakstr(series):

@@ -6,8 +6,8 @@ import seaborn as sns
 import tomllib
 
 with open("parameters.toml", "rb") as f:
-    cfg = tomllib.load(f)
-    rule_renames = cfg["rule_renames"]
+    params = tomllib.load(f)
+    rule_renames = params["rule_renames"]
 
 
 def read_benchmarks(_path):
