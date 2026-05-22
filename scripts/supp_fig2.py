@@ -3,57 +3,14 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+import tomllib
+
+with open("parameters.toml", "rb") as f:
+    cfg = tomllib.load(f)
+    rule_renames = cfg["rule_renames"]
 
 
 def read_benchmarks(_path):
-    rule_renames = {
-        "alSieve": "alignmentSieve",
-        "bamIx": "index bamfile",
-        "bamtobed": "bam to bed",
-        "bigwigs": "generate bigwig",
-        "countmatrix": "generate countmatrix",
-        "fragsize": "calculate fragmentsizes",
-        "fripcombine": "combine fripscores",
-        "frips": "calculate fripscores",
-        "ixSieve": "index sieved bamfile",
-        "ixStat": "stats from index",
-        "lnBams": "softlink bamfiles",
-        "mergeixStat": "merge index stats",
-        "mergesieve": "merge sieved bamfiles",
-        "multibigwigsum": "bigwigs to matrix",
-        "peakbounds": "verify peaks",
-        "peakmerg": "merge peaks",
-        "peaks": "call peaks",
-        "plotPCA": "plot PCA",
-        "plotfragsize": "plot fragmentsizes",
-        "plotfrip": "plot fripscores",
-        "plotixs": "plot index stats",
-        "plotsieve": "plot sieve stats",
-        "scalefactors": "calculate scalefactor",
-        "uropa": "annotate peaks",
-        "gp": "Gaussian process",
-        "gp-interaction": "Gaussian process - int",
-        "gp-interaction-postprocess": "Gaussian process postprocessing",
-        "gp-postprocess": "Gaussian process postprocessing",
-        "lrt": "likelihood-ratio test",
-        "lrt-bedfiles": "generate lrt bedfiles",
-        "lrt-heatmap": "plot lrt heatmap",
-        "twogroup": "two-group analysis",
-        "twogroup-bedfiles": "generate two-group bedfiles",
-        "twogroup-heatmap": "plot two-group heatmap",
-        "twogroup-maplot": "plot two-group maplot",
-        "ame": "run motif enrichment analysis",
-        "bed2fna": "convert bed to fasta",
-        "clustermotifs": "cluster motifs",
-        "collate-sigresults": "combine significant motifs",
-        "fimo-footprints": "search footprint motifs",
-        "plot-aggregate": "plot motif aggregates",
-        "plotame": "plot motif enrichment",
-        "subsample-bams": "subsample bamfiles",
-        "tobias-ataccorrect": "correct ATAC signal",
-        "tobias-scorebigwig": "score bigwig files",
-    }
-
     benchlis = []
     for file in [i for i in Path(_path).glob("*txt")]:
         rule_part = int(file.name.split("_")[0])

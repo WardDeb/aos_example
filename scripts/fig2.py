@@ -2,18 +2,23 @@ from itertools import repeat
 from pathlib import Path
 
 import matplotlib as mpl
-import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from matplotlib.colors import LinearSegmentedColormap, to_rgb
+import tomllib
+from matplotlib.colors import to_rgb
 from matplotlib.gridspec import GridSpecFromSubplotSpec
-from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from scipy.stats import zscore
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+
+with open("parameters.toml", "rb") as f:
+    params = tomllib.load(f)
+    sam_2_lab = params["immgen_sample_to_labels"]
+    pca_colors = params["immgen_pca_colors"]
+    kcolors = params["lrt_kcolors"]
 
 fig = plt.figure(figsize=(12, 8), constrained_layout=True)
 gs = fig.add_gridspec(nrows=2, ncols=6)
@@ -26,36 +31,6 @@ ax3 = fig.add_subplot(gs[1, 0:3])
 ax4 = fig.add_subplot(gs[1, 3:6])
 
 ax = [ax0, ax1, ax2, ax3, ax4]
-
-sam_2_lab = {
-    "T_4_Th_rep1": "CD4",
-    "preT_DN1_Th_rep2": "DN1",
-    "T_DP_Th_rep2": "DP",
-    "preT_DN3_Th_rep2": "DN3",
-    "T_8_Th_rep1": "CD8",
-    "preT_DN2b_Th_rep2": "DN2",
-    "T_4_Th_rep2": "CD4",
-    "preT_DN1_Th_rep1": "DN1",
-    "T_DP_Th_rep1": "DP",
-    "T_8_Th_rep2": "CD8",
-    "preT_DN3_Th_rep1": "DN3",
-    "preT_DN2b_Th_rep1": "DN2",
-}
-
-pca_colors = {
-    "T_4_Th_rep1": "#1f77b4",
-    "T_4_Th_rep2": "#1f77b4",
-    "preT_DN1_Th_rep1": "#ff7f0e",
-    "preT_DN1_Th_rep2": "#ff7f0e",
-    "preT_DN2b_Th_rep1": "#2ca02c",
-    "preT_DN2b_Th_rep2": "#2ca02c",
-    "preT_DN3_Th_rep1": "#d62728",
-    "preT_DN3_Th_rep2": "#d62728",
-    "T_8_Th_rep1": "#9467bd",
-    "T_8_Th_rep2": "#9467bd",
-    "T_DP_Th_rep1": "#8c564b",
-    "T_DP_Th_rep2": "#8c564b",
-}
 
 ########################################## fragsizes ###############################################################
 
@@ -212,7 +187,7 @@ ax[3].text(
 ax[3].axhline(y=0, linestyle="--", linewidth=1, color="grey", alpha=0.7)
 ax[3].legend_.remove()
 
-########################################## MAplot ###############################################################
+########################################## LRT heatmap ###############################################################
 
 lrt = pd.read_csv("data/immgen/celltype_lrt_sig_peaks_kmeans.tsv", sep="\t")
 lrt = lrt[lrt["FDR"] < 1e-10]
@@ -236,7 +211,7 @@ log = log.loc[peaks]
 cg = sns.clustermap(
     log,
     method="average",
-    metric="euclidean",
+    metric="correlation",
     z_score=0,
     cmap="vlag",
     yticklabels=False,
@@ -248,6 +223,8 @@ row_order = cg.dendrogram_row.reordered_ind
 new_xticklabels = log.columns[col_order]
 clusters = lrt.iloc[row_order]["k"]
 plt.close(cg.fig)
+
+
 sns.heatmap(
     log_clustered,
     cmap="vlag",
@@ -262,27 +239,25 @@ sns.heatmap(
     ],
     ax=ax[4],
 )
+ax[4].set_ylabel(f"K={len(clusters.unique())} clusters")
+ax[4].set_xlabel("Samples")
+
+divider = make_axes_locatable(ax[4])
+
 col_colors_rgb = np.array(
     [to_rgb(c) for c in [pca_colors[c] for c in new_xticklabels]]
 ).reshape(1, -1, 3)
-ax_col = inset_axes(ax[4], width="100%", height="3%", loc="upper left", borderpad=0.5)
+kcolors_rgb = np.array([np.array(to_rgb(kcolors[str(c)])) for c in clusters]).reshape(
+    -1, 1, 3
+)
+
+ax_col = divider.append_axes("top", size="5%", pad=0.05)
 ax_col.imshow(col_colors_rgb, aspect="auto")
 ax_col.set_xticks([])
 ax_col.set_yticks([])
 ax_col.set_frame_on(False)
 
-kcolors = {
-    0: (255, 127, 14),  # Orange
-    1: (44, 160, 44),  # Green
-    2: (214, 39, 40),  # Red
-    3: (148, 103, 189),  # Purple
-    4: (140, 86, 75),  # Brown
-}
-kcolors_rgb = np.array([np.array(kcolors[int(c)]) / 255 for c in clusters]).reshape(
-    -1, 1, 3
-)
-# Row colorbar
-ax_row = inset_axes(ax[4], width="3%", height="100%", loc="lower left", borderpad=0.5)
+ax_row = divider.append_axes("right", size="5%", pad=0.05)
 ax_row.imshow(kcolors_rgb, aspect="auto")
 ax_row.set_xticks([])
 ax_row.set_yticks([])
