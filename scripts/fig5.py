@@ -1,73 +1,82 @@
+import sys
+from itertools import repeat
+from pathlib import Path
+
+import matplotlib as mpl
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
-import matplotlib.pyplot as plt
-from itertools import repeat
+from gimmemotifs.motif import read_motifs
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.gridspec import GridSpecFromSubplotSpec
-import numpy as np
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+from scipy.stats import zscore
+from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
-from scipy.stats import zscore
-import numpy as np
-import matplotlib as mpl
-from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from matplotlib.colors import to_rgb
-from matplotlib.colors import LinearSegmentedColormap
-from sklearn.cluster import KMeans
-import matplotlib.patches as mpatches
-from pathlib import Path
-import matplotlib.pyplot as plt
-from gimmemotifs.motif import read_motifs
-from pathlib import Path
-import pandas as pd
-import numpy as np
-import sys
 
-MOI = ['Cluster_1', 'Cluster_66']
-MOI_names = ['LEF1,TCF7,TCF7L1,...', 'RUNX1,RUNX2,RUNX3,...']
-pfms = dict([(m.id, m) for m in read_motifs(str('data/immgen/time_diff_consensus_motifs.pfm')) if m.id in MOI])
+MOI = ["Cluster_1", "Cluster_66"]
+MOI_names = ["LEF1,TCF7,TCF7L1,...", "RUNX1,RUNX2,RUNX3,..."]
+pfms = dict(
+    [
+        (m.id, m)
+        for m in read_motifs(str("data/immgen/time_diff_consensus_motifs.pfm"))
+        if m.id in MOI
+    ]
+)
 motifs = [m for m in pfms.keys()]
 
-gp_res_pred = pd.read_csv(
-    'data/immgen/time_diff_acc_pred.tsv',
-    sep='\t',
-    index_col=0
-)
-gp_res_ktable = pd.read_csv(
-    'data/immgen/time_diff_k_table.tsv',
-    sep='\t',
-    index_col=0
-)
+gp_res_pred = pd.read_csv("data/immgen/time_diff_acc_pred.tsv", sep="\t", index_col=0)
+gp_res_ktable = pd.read_csv("data/immgen/time_diff_k_table.tsv", sep="\t", index_col=0)
 # footprints
 LEFdic = {}
-with open('data/immgen/Cluster_1.txt') as f:
+with open("data/immgen/Cluster_1.txt") as f:
     for line in f:
-        if not line.startswith('#'):
-            cond = line.strip().split()[0].replace("_corrected","").replace("T4", "CD4").replace("T8", "CD8").replace("preT_", "").replace("DN2b", "DN2")
+        if not line.startswith("#"):
+            cond = (
+                line.strip()
+                .split()[0]
+                .replace("_corrected", "")
+                .replace("T4", "CD4")
+                .replace("T8", "CD8")
+                .replace("preT_", "")
+                .replace("DN2b", "DN2")
+            )
             k = line.strip().split()[1].replace("Cluster_1-time_diff_", "")
             if cond != "CD8":
-                measures = [ float(i) for i in line.strip().split()[2].split(',') ]
-                bpIndex = [i for i in range(-60,60,1)]
+                measures = [float(i) for i in line.strip().split()[2].split(",")]
+                bpIndex = [i for i in range(-60, 60, 1)]
                 if cond not in LEFdic:
                     LEFdic[cond] = {}
                 LEFdic[cond][k] = [bpIndex, measures]
 RUNXdic = {}
-with open('data/immgen/Cluster_66.txt') as f:
+with open("data/immgen/Cluster_66.txt") as f:
     for line in f:
-        if not line.startswith('#'):
-            cond = line.strip().split()[0].replace("_corrected","").replace("T4", "CD4").replace("T8", "CD8").replace("preT_", "").replace("DN2b", "DN2")
+        if not line.startswith("#"):
+            cond = (
+                line.strip()
+                .split()[0]
+                .replace("_corrected", "")
+                .replace("T4", "CD4")
+                .replace("T8", "CD8")
+                .replace("preT_", "")
+                .replace("DN2b", "DN2")
+            )
             k = line.strip().split()[1].replace("Cluster_66-time_diff_", "")
             if cond != "CD8":
-                measures = [ float(i) for i in line.strip().split()[2].split(',') ]
-                bpIndex = [i for i in range(-60,60,1)]
+                measures = [float(i) for i in line.strip().split()[2].split(",")]
+                bpIndex = [i for i in range(-60, 60, 1)]
                 if cond not in RUNXdic:
                     RUNXdic[cond] = {}
                 RUNXdic[cond][k] = [bpIndex, measures]
 
 
-timepoints = ['DN1', 'DN2', 'DN3', 'TDP', 'CD4']
+timepoints = ["DN1", "DN2", "DN3", "TDP", "CD4"]
 xpos = np.arange(len(timepoints))
 
-fig = plt.figure(figsize=(12,4), constrained_layout=True)
+fig = plt.figure(figsize=(12, 4), constrained_layout=True)
 gs_outer = fig.add_gridspec(3, 7)
 _x = fig.add_subplot(gs_outer[0, 0])
 pfms[MOI[0]].plot_logo(ax=_x, title=False, ylabel=True)
@@ -85,68 +94,67 @@ _x.set_axis_off()
 _x.set_title("RUNX1")
 
 kcols = {
-        0: '#1f77b4',
-        1: '#ff7f0e',
-        2: '#2ca02c',
-        3: '#d62728',
-        4: '#9467bd',
-        5: '#8c564b',
-    }
+    0: "#1f77b4",
+    1: "#ff7f0e",
+    2: "#2ca02c",
+    3: "#d62728",
+    4: "#9467bd",
+    5: "#8c564b",
+}
 
 ax0 = None
-for row, k in zip([0,1,2], [3,1,5]):
-    s = gp_res_pred.loc[gp_res_ktable[gp_res_ktable['k'] == k].index]
+for row, k in zip([0, 1, 2], [4, 3, 0]):
+    s = gp_res_pred.loc[gp_res_ktable[gp_res_ktable["k"] == k].index]
     s = s.loc[s.std(axis=1) > 0]
     s = s.apply(lambda r: (r - r.mean()) / r.std(), axis=1).mean(axis=0)
 
     if row == 0:
-        _x = fig.add_subplot(gs_outer[row,1])
+        _x = fig.add_subplot(gs_outer[row, 1])
         ax0 = _x
     else:
-        _x = fig.add_subplot(gs_outer[row,1], sharey=ax0)
+        _x = fig.add_subplot(gs_outer[row, 1], sharey=ax0)
 
-    _x.plot(s.index, s.values, marker='o', linewidth=2, color=kcols[k])
+    _x.plot(s.index, s.values, marker="o", linewidth=2, color=kcols[k])
     _x.axhline(0, color="gray", linestyle="--", linewidth=1)
     _labels = [l.get_text() for l in _x.get_xticklabels()]
-    _labels = [l.replace("preT_", "").replace("2b", "2").replace("T4", "CD4") for l in _labels]
+    _labels = [
+        l.replace("preT_", "").replace("2b", "2").replace("T4", "CD4") for l in _labels
+    ]
     _x.set_yticklabels([])
     if row == 2:
+        ticks = _x.get_xticks()
+        _x.set_xticks(ticks)
         _x.set_xticklabels(_labels)
     else:
         _x.set_xticklabels([])
-    
+
     _x.yaxis.set_label_position("right")
     _x.set_ylabel(f"k={k}")
-    
 
-ymin_LEF, ymax_LEF = float('inf'), float('-inf')
-ymin_RUNX, ymax_RUNX = float('inf'), float('-inf')
+
+ymin_LEF, ymax_LEF = float("inf"), float("-inf")
+ymin_RUNX, ymax_RUNX = float("inf"), float("-inf")
 for k in range(6):
     for timepoint in timepoints:
-        y = RUNXdic[timepoint][f'k{k}'][1]
+        y = RUNXdic[timepoint][f"k{k}"][1]
         ymin_RUNX = min(ymin_RUNX, min(y))
         ymax_RUNX = max(ymax_RUNX, max(y))
-        y = LEFdic[timepoint][f'k{k}'][1]
+        y = LEFdic[timepoint][f"k{k}"][1]
         ymin_LEF = min(ymin_LEF, min(y))
         ymax_LEF = max(ymax_LEF, max(y))
 
 
 # k = 3 LEF1
-for cix,timepoint in enumerate(['DN1', 'DN2', 'DN3', 'TDP', 'CD4']):
-    _ax = fig.add_subplot(gs_outer[0,cix+2], frameon=False)
+for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    _ax = fig.add_subplot(gs_outer[0, cix + 2], frameon=False)
     _ax.set_ylim(ymin_LEF, ymax_LEF)
-    
-    x = np.array(LEFdic[timepoint]['k3'][0])
-    y = np.array(LEFdic[timepoint]['k3'][1])
+
+    x = np.array(LEFdic[timepoint]["k4"][0])
+    y = np.array(LEFdic[timepoint]["k4"][1])
     window = 3
-    y_smooth = np.convolve(y, np.ones(window)/window, mode='same')
-    
-    sns.lineplot(
-        x=x,
-        y=y_smooth,
-        ax=_ax,
-        lw=1
-    )
+    y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
+
+    sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)
     _ax.set_title(timepoint)
     _ax.set_xticklabels([])
     _ax.set_yticklabels([])
@@ -155,47 +163,37 @@ for cix,timepoint in enumerate(['DN1', 'DN2', 'DN3', 'TDP', 'CD4']):
 
 
 # k = 1 RUNX
-for cix,timepoint in enumerate(['DN1', 'DN2', 'DN3', 'TDP', 'CD4']):
-    _ax = fig.add_subplot(gs_outer[1,cix+2], frameon=False)
+for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    _ax = fig.add_subplot(gs_outer[1, cix + 2], frameon=False)
     _ax.set_ylim(ymin_RUNX, ymax_RUNX)
-    
-    x = np.array(RUNXdic[timepoint]['k1'][0])
-    y = np.array(RUNXdic[timepoint]['k1'][1])
+
+    x = np.array(RUNXdic[timepoint]["k3"][0])
+    y = np.array(RUNXdic[timepoint]["k3"][1])
     window = 3
-    y_smooth = np.convolve(y, np.ones(window)/window, mode='same')
-    
-    sns.lineplot(
-        x=x,
-        y=y_smooth,
-        ax=_ax,
-        lw=1
-    )
+    y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
+
+    sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)
     _ax.set_xticklabels([])
     _ax.set_yticklabels([])
     _ax.axvline(-5, color="red", alpha=0.4, linestyle="--", linewidth=1)
     _ax.axvline(5, color="red", alpha=0.4, linestyle="--", linewidth=1)
 
 # k = 5 RUNX
-for cix,timepoint in enumerate(['DN1', 'DN2', 'DN3', 'TDP', 'CD4']):
-    _ax = fig.add_subplot(gs_outer[2,cix+2], frameon=False)
+for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    _ax = fig.add_subplot(gs_outer[2, cix + 2], frameon=False)
     _ax.set_ylim(ymin_RUNX, ymax_RUNX)
-    
-    x = np.array(RUNXdic[timepoint]['k5'][0])
-    y = np.array(RUNXdic[timepoint]['k5'][1])
+
+    x = np.array(RUNXdic[timepoint]["k0"][0])
+    y = np.array(RUNXdic[timepoint]["k0"][1])
     window = 3
-    y_smooth = np.convolve(y, np.ones(window)/window, mode='same')
-    
-    sns.lineplot(
-        x=x,
-        y=y_smooth,
-        ax=_ax,
-        lw=1
-    )
+    y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
+
+    sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)
     _ax.set_xticklabels([])
     _ax.set_yticklabels([])
     _ax.axvline(-5, color="red", alpha=0.4, linestyle="--", linewidth=1)
     _ax.axvline(5, color="red", alpha=0.4, linestyle="--", linewidth=1)
 
 Path("results/").mkdir(exist_ok=True)
-fig.savefig('results/fig5.png', dpi=300)
-fig.savefig('results/fig5.pdf', dpi=300)
+fig.savefig("results/fig5.png", dpi=300)
+fig.savefig("results/fig5.pdf", dpi=300)
