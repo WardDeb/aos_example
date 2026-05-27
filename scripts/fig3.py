@@ -277,7 +277,8 @@ _ax.set_xlabel("")
 
 
 _ax = ax[8]
-specpeak = "I|10215572|10216047"
+# specpeak = "II|1453346|1453496"
+specpeak = "X|8796385|8797386"
 peak = pd.DataFrame(norm_counts.loc[specpeak])
 peak.columns = ["Accessibility"]
 peak["Group"] = ["Auxin" if "Auxin" in i else "EtOH" for i in peak.index]
