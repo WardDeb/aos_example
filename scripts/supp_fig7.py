@@ -66,7 +66,7 @@ counts = counts.drop(columns=["#chr", "start", "end"])
 pfm = "data/immgen/motifs/motifs.pfm"
 
 
-fig = plt.figure(figsize=(15, 10), constrained_layout=True)
+fig = plt.figure(figsize=(15, 10), constrained_layout=False)
 gs = fig.add_gridspec(nrows=4, ncols=5, width_ratios=[1, 0.1, 1, 1, 1])
 ax0 = fig.add_subplot(gs[1:3, 0])
 ax1 = fig.add_subplot(gs[0:4, 2:5])

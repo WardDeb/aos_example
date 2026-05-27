@@ -6,8 +6,7 @@ platforms = ["linux-64", "osx-64"]
 version = "0.1.0"
 
 [tasks]
-genfig = "python scripts/fig2.py; python scripts/fig3.py; python scripts/fig4.py; python scripts/fig5.py; python scripts/peak_example.py; python scripts/benchmark.py"
-
+genfig = "bash -lc 'set -euo pipefail; for f in scripts/*.py; do echo \"==> $f\"; python \"$f\"; done'"
 [dependencies]
 python = "==3.11"
 gimmemotifs = "*"
