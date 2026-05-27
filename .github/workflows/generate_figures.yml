@@ -3,9 +3,6 @@ on: [push, pull_request]
 jobs:
   pixi:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        task: ["fig2.py", "fig3.py", "fig4.py", "fig5.py", "benchmark.py"]
     steps:
       - uses: actions/checkout@v6
       - name: Set up Pixi
@@ -13,4 +10,4 @@ jobs:
         with:
           cache: true
       - name: run task
-        run: pixi run python scripts/${{ matrix.task }}
+        run: pixi run genfig
