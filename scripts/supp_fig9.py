@@ -12,35 +12,41 @@ with open("parameters.toml", "rb") as f:
     distance_kname = {int(k): v for k, v in params["distance_kname"].items()}
     distance_korder = [int(x) for x in params["distance_korder"]]
 
-distances = pd.read_table("data/immgen/time_diff_distances.tsv", sep="\t", index_col=0)
+distances = pd.read_table(
+    "data/immgen/time_diff_distances_k_table.tsv", sep="\t", index_col=0
+)
 gp_res = pd.read_csv("data/immgen/time_diff_gp_results.tsv", sep="\t", index_col=0)
 gp_res_pred = pd.read_csv("data/immgen/time_diff_acc_pred.tsv", sep="\t", index_col=0)
 gp_res_ktable = pd.read_csv("data/immgen/time_diff_k_table.tsv", sep="\t", index_col=0)
 
 fig, ax = plt.subplots(
-    nrows=4, ncols=3, figsize=(12, 10), constrained_layout=True, sharex="col"
+    nrows=len(distance_korder),
+    ncols=3,
+    figsize=(12, 10),
+    constrained_layout=True,
+    sharex="col",
 )
 
-distances = distances.loc[gp_res[gp_res["FDR"] < 0.01].index].copy()
-x_labels = ["preT_DN1-preT_DN2b", "preT_DN2b-preT_DN3", "preT_DN3-TDP", "TDP-T4"]
-kmeans = KMeans(n_clusters=4, random_state=0)
-distances["cluster"] = kmeans.fit_predict(distances[x_labels])
-distances = distances.sort_values("cluster")
-distances["cluster"] = pd.Categorical(
-    distances["cluster"], categories=distance_korder, ordered=True
+
+x_labels = ["DN1-DN2", "DN2-DN3", "DN3-TDP", "TDP-T4"]
+distances = distances.sort_values("k")
+distances["k"] = pd.Categorical(
+    distances["k"], categories=distance_korder, ordered=True
 )
-distances["clustername"] = distances["cluster"].map(distance_kname)
+distances["clustername"] = distances["k"].map(distance_kname)
 
 palette = sns.color_palette("flare", as_cmap=True)
-korder = [0, 1, 3, 2]
 
-normed = [(v - min(korder)) / (max(korder) - min(korder)) for v in korder]
+normed = [
+    (v - min(distance_korder)) / (max(distance_korder) - min(distance_korder))
+    for v in distance_korder
+]
 clcolors = [palette(v) for v in normed]
 
-for rix, cl in enumerate(korder):
+for rix, cl in enumerate(distance_korder):
     _ax = ax[rix, 0]
-    ddf = distances[distances["cluster"] == cl]
-    distancesm = ddf.melt(id_vars=["cluster", "clustername"])
+    ddf = distances[distances["k"] == cl]
+    distancesm = ddf.melt(id_vars=["k", "clustername"])
     sns.boxplot(
         data=distancesm,
         x="variable",
@@ -66,11 +72,9 @@ for rix, cl in enumerate(korder):
 
     # Dist patterns
     _ax = ax[rix, 1]
-    for i, (idx, row) in enumerate(
-        ddf.drop(columns=["cluster", "clustername"]).iterrows()
-    ):
+    for i, (idx, row) in enumerate(ddf.drop(columns=["k", "clustername"]).iterrows()):
         _ax.plot(
-            ddf.drop(columns=["cluster", "clustername"]).columns,
+            ddf.drop(columns=["k", "clustername"]).columns,
             row.values,
             alpha=0.01,
             color=clcolors[cl],
@@ -95,8 +99,15 @@ for rix, cl in enumerate(korder):
             }
         )
     )
-    _ax.axvline(x=0 + rix, color="gray", linestyle="--")
-    _ax.axvline(x=1 + rix, color="gray", linestyle="--")
+    zscores.columns = [
+        i.replace("preT_", "").replace("b", "").replace("T4", "CD4")
+        for i in zscores.columns
+    ]
+    cl_pos_1, cl_pos_2 = distance_kname[cl].replace("*", "").split("-")
+    cl_pos_1 = list(zscores.columns).index(cl_pos_1)
+    cl_pos_2 = list(zscores.columns).index(cl_pos_2)
+    _ax.axvline(x=cl_pos_1, color="gray", linestyle="--")
+    _ax.axvline(x=cl_pos_2, color="gray", linestyle="--")
     _ax.set_ylim(-3, 3)
     _ax.set_ylabel("Z score mean pred. acc.")
     _ax.tick_params(axis="x", labelrotation=90)

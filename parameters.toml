@@ -2,13 +2,15 @@ motif_labels = ["LEF1,TCF7,TCF7L1(...)", "MEF2A,MEF2B,MEF2C(...)", "RUNX1,RUNX2,
 sd_cutoff = 0.1
 lrt_padj_cutoff = 1e-10
 
-distance_korder = [0,1,3,2]
+distance_korder = [1,2,5,0,3,4]
 
 [distance_kname]
-0 = 'DN1-DN2'
-1 = 'DN2-DN3'
-2 = 'TDP-CD4'
-3 = 'DN3-TDP'
+0 = 'TDP-CD4'
+1 = 'DN1-DN2'
+2 = 'DN2-DN3'
+3 = 'DN1-DN3*'
+4 = 'DN3-CD4*'
+5 = 'DN3-TDP'
 
 [lrt_kcolors]
 0 = "#0072B2"

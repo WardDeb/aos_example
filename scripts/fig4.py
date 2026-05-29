@@ -24,7 +24,9 @@ gp_res = pd.read_csv("data/immgen/time_diff_gp_results.tsv", sep="\t", index_col
 norm_counts = pd.read_table(
     "data/immgen/time_diff_counts_norm.tsv", sep="\t", index_col=0
 )
-distances = pd.read_table("data/immgen/time_diff_distances.tsv", sep="\t", index_col=0)
+distances = pd.read_table(
+    "data/immgen/time_diff_distances_k_table.tsv", sep="\t", index_col=0
+)
 
 fig = plt.figure(figsize=(12, 10), constrained_layout=True)
 gs = fig.add_gridspec(nrows=6, ncols=4)
@@ -155,19 +157,14 @@ _ax.set_xticklabels(labels)
 
 ########################## distances #################################
 _ax = ax[4]
-
-distances = distances.loc[gp_res[gp_res["FDR"] < 0.01].index].copy()
 x_labels = ["preT_DN1-preT_DN2b", "preT_DN2b-preT_DN3", "preT_DN3-TDP", "TDP-T4"]
-
-kmeans = KMeans(n_clusters=4, random_state=0)
-distances["cluster"] = kmeans.fit_predict(distances[x_labels])
-distances = distances.sort_values("cluster")
-distances["cluster"] = pd.Categorical(
-    distances["cluster"], categories=distance_korder, ordered=True
+distances = distances.sort_values("k")
+distances["k"] = pd.Categorical(
+    distances["k"], categories=distance_korder, ordered=True
 )
-distances["clustername"] = distances["cluster"].map(distance_kname)
+distances["clustername"] = distances["k"].map(distance_kname)
 
-distancesm = distances.melt(id_vars=["cluster", "clustername"])
+distancesm = distances.melt(id_vars=["k", "clustername"])
 
 sns.boxplot(
     data=distancesm,
@@ -195,7 +192,7 @@ _ax.set_xticklabels(labels)
 
 ############################### cluster0 #################################
 _ax = ax[5]
-distancepeaks = gp_res_pred.loc[distances[distances["cluster"] == 0].index]
+distancepeaks = gp_res_pred.loc[distances[distances["k"] == 0].index]
 zscores = pd.DataFrame(zscore(distancepeaks, axis=1))
 zscores.columns = distancepeaks.columns
 zscores.index = distancepeaks.index
@@ -215,7 +212,7 @@ linecols = list(
 
 for i, (idx, row) in enumerate(zscores.iterrows()):
     _ax.plot(zscores.columns, row.values, alpha=0.05, color=linecols[i])
-_ax.set_title("distance cluster DN1-DN2")
+_ax.set_title("distance cluster TDP-CD4")
 
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]
