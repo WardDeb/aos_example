@@ -109,11 +109,15 @@ for rix, cl in enumerate(distance_korder):
     _ax.axvline(x=cl_pos_1, color="gray", linestyle="--")
     _ax.axvline(x=cl_pos_2, color="gray", linestyle="--")
     _ax.set_ylim(-3, 3)
-    _ax.set_ylabel("Z score mean pred. acc.")
+    _ax.set_ylabel("")
     _ax.tick_params(axis="x", labelrotation=90)
 
     for i, (idx, row) in enumerate(zscores.iterrows()):
         _ax.plot(zscores.columns, row.values, alpha=0.05, color=linecols[i])
+
+ax[0, 0].set_title("Pseudodistance")
+ax[0, 1].set_title("Pseudodistance")
+ax[0, 2].set_title("Z score mean pred. acc.")
 
 Path("results/supplemental/").mkdir(exist_ok=True, parents=True)
 fig.savefig("results/supplemental/supp_figure_9.png", dpi=300)

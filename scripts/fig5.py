@@ -103,7 +103,14 @@ kcols = {
 }
 
 ax0 = None
-for row, k in zip([0, 1, 2], [4, 3, 0]):
+row_k_k = [
+    [0, 0, "k0", "LEF"],
+    [1, 1, "k1", "RUNX"],
+    [2, 2, "k2", "RUNX"],
+]
+
+for rowtup in row_k_k:
+    row, k, kstr, mot = rowtup
     s = gp_res_pred.loc[gp_res_ktable[gp_res_ktable["k"] == k].index]
     s = s.loc[s.std(axis=1) > 0]
     s = s.apply(lambda r: (r - r.mean()) / r.std(), axis=1).mean(axis=0)
@@ -131,27 +138,29 @@ for row, k in zip([0, 1, 2], [4, 3, 0]):
     _x.yaxis.set_label_position("right")
     _x.set_ylabel(f"k={k}")
 
-
-ymin_LEF, ymax_LEF = float("inf"), float("-inf")
-ymin_RUNX, ymax_RUNX = float("inf"), float("-inf")
-for k in range(6):
+row_k_k_minmax = []
+for ix, rowtup in enumerate(row_k_k):
+    row, k, kstr, mot = rowtup
+    ymin, ymax = float("inf"), float("-inf")
     for timepoint in timepoints:
-        y = RUNXdic[timepoint][f"k{k}"][1]
-        ymin_RUNX = min(ymin_RUNX, min(y))
-        ymax_RUNX = max(ymax_RUNX, max(y))
-        y = LEFdic[timepoint][f"k{k}"][1]
-        ymin_LEF = min(ymin_LEF, min(y))
-        ymax_LEF = max(ymax_LEF, max(y))
-
+        if mot == "RUNX":
+            y = RUNXdic[timepoint][kstr][1]
+        elif mot == "LEF":
+            y = LEFdic[timepoint][kstr][1]
+        ymin = min(ymin, min(y))
+        ymax = max(ymax, max(y))
+    row_k_k_minmax.append([row, k, kstr, mot, ymin, ymax])
 
 # k = 3 LEF1
 for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    row, k, kstr, mot, ymin, ymax = row_k_k_minmax[0]
     _ax = fig.add_subplot(gs_outer[0, cix + 2], frameon=False)
-    _ax.set_ylim(ymin_LEF, ymax_LEF)
+    _ax.set_ylim(ymin, ymax)
 
-    x = np.array(LEFdic[timepoint]["k4"][0])
-    y = np.array(LEFdic[timepoint]["k4"][1])
-    window = 3
+    x = np.array(LEFdic[timepoint][kstr][0])
+    y = np.array(LEFdic[timepoint][kstr][1])
+    _ax.set_ylim(min(y), max(y))
+    window = 5
     y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
 
     sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)
@@ -164,12 +173,13 @@ for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
 
 # k = 1 RUNX
 for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    row, k, kstr, mot, ymin, ymax = row_k_k_minmax[1]
     _ax = fig.add_subplot(gs_outer[1, cix + 2], frameon=False)
-    _ax.set_ylim(ymin_RUNX, ymax_RUNX)
+    _ax.set_ylim(ymin, ymax)
 
-    x = np.array(RUNXdic[timepoint]["k3"][0])
-    y = np.array(RUNXdic[timepoint]["k3"][1])
-    window = 3
+    x = np.array(RUNXdic[timepoint][kstr][0])
+    y = np.array(RUNXdic[timepoint][kstr][1])
+    window = 5
     y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
 
     sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)
@@ -180,12 +190,13 @@ for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
 
 # k = 5 RUNX
 for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
+    row, k, kstr, mot, ymin, ymax = row_k_k_minmax[2]
     _ax = fig.add_subplot(gs_outer[2, cix + 2], frameon=False)
-    _ax.set_ylim(ymin_RUNX, ymax_RUNX)
+    _ax.set_ylim(ymin, ymax)
 
-    x = np.array(RUNXdic[timepoint]["k0"][0])
-    y = np.array(RUNXdic[timepoint]["k0"][1])
-    window = 3
+    x = np.array(RUNXdic[timepoint][kstr][0])
+    y = np.array(RUNXdic[timepoint][kstr][1])
+    window = 5
     y_smooth = np.convolve(y, np.ones(window) / window, mode="same")
 
     sns.lineplot(x=x, y=y_smooth, ax=_ax, lw=1)

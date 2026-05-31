@@ -59,9 +59,6 @@ for _k in sorted(gp_res_ktable["k"].unique()):
     y_last = s.iloc[-1]
     x_last = len(s.index) - 0.85
 
-    if _k == 5:
-        y_last = y_last - 0.2
-
     # colored dot
     _ax.scatter(x_last, y_last, color=line.get_color(), s=28, zorder=5)
 
@@ -95,9 +92,10 @@ sns.kdeplot(data=gp_res, x="p_value", ax=_ax, common_norm=True)
 _ax.axvline(0.01, ls="--", c="red", alpha=0.3)
 _ax.set_xlabel("p-value")
 
-############################### k1 #################################
+############################### example 1 #################################
 _ax = ax[2]
 specpeak = "6|127450914|127451243"
+k = int(gp_res_ktable.loc[specpeak]["k"])
 peak = pd.DataFrame(norm_counts.loc[specpeak])
 peak.columns = ["Accessibility"]
 peak["time"] = [
@@ -110,11 +108,11 @@ peak["time"] = [
 y = gp_res_pred.loc[specpeak]
 x = y.index
 y_sd = gp_res_pred_sd.loc[specpeak]
-sns.lineplot(x=x, y=y, ax=_ax, color="C1")
-_ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color="C1")
-sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color="C1")
+sns.lineplot(x=x, y=y, ax=_ax, color=f"C{k}")
+_ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color=f"C{k}")
+sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color=f"C{k}")
 
-_ax.set_title("k=1")
+_ax.set_title(f"k={k}")
 _ax.set_xlabel("")
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]
@@ -125,9 +123,10 @@ labels = [
 _ax.set_xticks(ticks)
 _ax.set_xticklabels(labels)
 
-############################### k5 #################################
+############################### example 2 #################################
 _ax = ax[3]
 specpeak = "1|24611662|24612050"
+k = int(gp_res_ktable.loc[specpeak]["k"])
 peak = pd.DataFrame(norm_counts.loc[specpeak])
 peak.columns = ["Accessibility"]
 peak["time"] = [
@@ -140,11 +139,11 @@ peak["time"] = [
 y = gp_res_pred.loc[specpeak]
 x = y.index
 y_sd = gp_res_pred_sd.loc[specpeak]
-sns.lineplot(x=x, y=y, ax=_ax, color="C5")
-_ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color="C5")
-sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color="C5")
+sns.lineplot(x=x, y=y, ax=_ax, color=f"C{k}")
+_ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color=f"C{k}")
+sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color=f"C{k}")
 
-_ax.set_title("k=5")
+_ax.set_title(f"k={k}")
 _ax.set_xlabel("")
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]

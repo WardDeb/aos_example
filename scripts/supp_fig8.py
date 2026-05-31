@@ -4,9 +4,6 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-norm_pred = pd.read_csv("data/cele/time_gp_acc_pred.tsv", sep="\t", index_col=0)
-norm_pred_sd = pd.read_csv("data/cele/time_gp_acc_pred_std.tsv", sep="\t", index_col=0)
-
 pred = pd.read_csv(
     "data/cele/inttest_time_gp_treatment_acc_pred.tsv", sep="\t", index_col=0
 )
@@ -56,18 +53,11 @@ for n, i in enumerate(pix):
         ysd[ysd["interaction"] == "etoh"].drop(columns=["interaction"]).values.flatten()
     )
 
-    ynorm = norm_pred.loc[i]
-    xnorm = norm_pred.loc[i].index.astype(float).values
-    ynorm_sd = norm_pred_sd.loc[i]
-
     sns.lineplot(x=x, y=y_aux, ax=_ax)
     _ax.fill_between(x, y_aux - ysd_aux, y_aux + ysd_aux, alpha=0.2)
     sns.lineplot(x=x, y=y_etoh, ax=_ax)
     _ax.fill_between(x, y_etoh - ysd_etoh, y_etoh + ysd_etoh, alpha=0.2)
-    sns.lineplot(x=xnorm, y=ynorm, ax=_ax, color="#7f7f7f", linestyle="--")
-    _ax.fill_between(
-        xnorm, ynorm - ynorm_sd, ynorm + ynorm_sd, alpha=0.2, color="#7f7f7f"
-    )
+
     if n == 1:
         leg = True
     else:
