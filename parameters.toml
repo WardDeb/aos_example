@@ -1,4 +1,5 @@
 motif_labels = ["LEF1,TCF7,TCF7L1(...)", "MEF2A,MEF2B,MEF2C(...)", "RUNX1,RUNX2,RUNX3(...)"]
+motif_labels_dists = ["Ahr::Arnt,KLF17"]
 sd_cutoff = 0.1
 lrt_padj_cutoff = 1e-10
 
