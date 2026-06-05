@@ -189,9 +189,9 @@ labels = [
 _ax.set_xticks(ticks)
 _ax.set_xticklabels(labels)
 
-############################### cluster0 #################################
+############################### cluster1 #################################
 _ax = ax[5]
-distancepeaks = gp_res_pred.loc[distances[distances["k"] == 0].index]
+distancepeaks = gp_res_pred.loc[distances[distances["k"] == 1].index]
 zscores = pd.DataFrame(zscore(distancepeaks, axis=1))
 zscores.columns = distancepeaks.columns
 zscores.index = distancepeaks.index
@@ -211,7 +211,7 @@ linecols = list(
 
 for i, (idx, row) in enumerate(zscores.iterrows()):
     _ax.plot(zscores.columns, row.values, alpha=0.05, color=linecols[i])
-_ax.set_title("distance cluster TDP-CD4")
+_ax.set_title("distance cluster DN1-DN2")
 
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]
@@ -221,7 +221,8 @@ labels = [
 
 _ax.set_xticks(ticks)
 _ax.set_xticklabels(labels)
-
+_ax.axvline(x=0, color="gray", linestyle="--")
+_ax.axvline(x=1, color="gray", linestyle="--")
 
 _ax.set_ylabel("Z score mean pred. acc.")
 
