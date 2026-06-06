@@ -58,6 +58,12 @@ for rix, cl in enumerate(distance_korder):
     _ax.set_xlabel("")
     _ax.set_ylabel("pseudodistance")
     _ax.tick_params(axis="x", labelrotation=90)
+    _ax.set_xticklabels(
+        [
+            i.replace("preT_", "").replace("b", "").replace("T4", "CD4")
+            for i in ddf.drop(columns=["k", "clustername"]).columns
+        ]
+    )
     _ax.text(
         -0.3,
         0.5,
@@ -80,6 +86,13 @@ for rix, cl in enumerate(distance_korder):
             color=clcolors[cl],
         )
     _ax.tick_params(axis="x", labelrotation=90)
+    _ax.set_xticklabels(
+        [
+            i.replace("preT_", "").replace("b", "").replace("T4", "CD4")
+            for i in ddf.drop(columns=["k", "clustername"]).columns
+        ]
+    )
+
     # Acc patterns
     _ax = ax[rix, 2]
     distancepeaks = gp_res_pred.loc[ddf.index]
