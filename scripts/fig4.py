@@ -13,6 +13,11 @@ with open("parameters.toml", "rb") as f:
     distance_kname = {int(k): v for k, v in params["distance_kname"].items()}
     distance_korder = [int(x) for x in params["distance_korder"]]
 
+
+def peak_label(specpeak):
+    chrom, start, end = specpeak.split("|")
+    return f"chr{chrom}:{start}-{end}"
+
 gp_res_ktable = pd.read_csv("data/immgen/time_diff_k_table.tsv", sep="\t", index_col=0)
 gp_res_pred = pd.read_csv("data/immgen/time_diff_acc_pred.tsv", sep="\t", index_col=0)
 gp_res_pred_sd = pd.read_csv(
@@ -88,7 +93,14 @@ _ax.set_xticklabels(labels)
 ################################ p-value ################################
 _ax = ax[1]
 
-sns.kdeplot(data=gp_res, x="p_value", ax=_ax, common_norm=True)
+sns.histplot(
+    data=gp_res,
+    x="p_value",
+    ax=_ax,
+    stat="probability",
+    binwidth=0.01,
+    binrange=(0, 1),
+)
 _ax.axvline(0.01, ls="--", c="red", alpha=0.3)
 _ax.set_xlabel("p-value")
 
@@ -112,8 +124,9 @@ sns.lineplot(x=x, y=y, ax=_ax, color=f"C{k}")
 _ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color=f"C{k}")
 sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color=f"C{k}")
 
-_ax.set_title(f"k={k}")
+_ax.set_title(f"{peak_label(specpeak)}, k={k}")
 _ax.set_xlabel("")
+_ax.set_ylabel("norm. acc.")
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]
 labels = [
@@ -143,8 +156,9 @@ sns.lineplot(x=x, y=y, ax=_ax, color=f"C{k}")
 _ax.fill_between(x, y - y_sd, y + y_sd, alpha=0.2, color=f"C{k}")
 sns.scatterplot(data=peak, x=peak["time"], y="Accessibility", ax=_ax, color=f"C{k}")
 
-_ax.set_title(f"k={k}")
+_ax.set_title(f"{peak_label(specpeak)}, k={k}")
 _ax.set_xlabel("")
+_ax.set_ylabel("norm. acc.")
 ticks = _ax.get_xticks()
 labels = [l.get_text() for l in _ax.get_xticklabels()]
 labels = [

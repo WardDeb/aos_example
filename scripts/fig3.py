@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 import tomllib
-from matplotlib.colors import LinearSegmentedColormap
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
@@ -14,11 +13,13 @@ with open("parameters.toml", "rb") as f:
     params = tomllib.load(f)
     sam_2_lab = params["cele_sample_to_labels"]
 
+
+def peak_label(specpeak):
+    chrom, start, end = specpeak.split("|")
+    return f"chr{chrom}:{start}-{end}"
+
 bluescol = [
-    mpl.colors.to_hex(c)
-    for c in mpl.colors.LinearSegmentedColormap.from_list("", ["#808080", "#1f77b4"])(
-        np.linspace(0, 1, 11)
-    )
+    mpl.colors.to_hex(c) for c in mpl.colormaps["cividis"](np.linspace(0, 1, 11))
 ]
 
 
@@ -132,7 +133,7 @@ _ax.legend(
     edgecolor="black",
 )
 
-cmap = LinearSegmentedColormap.from_list("custom_blues", bluescol)
+cmap = mpl.colormaps["cividis"]
 norm = mpl.colors.Normalize(vmin=22, vmax=31)
 sm = mpl.cm.ScalarMappable(cmap=cmap, norm=norm)
 sm.set_array([])
@@ -192,7 +193,14 @@ _ax.set_xticklabels([f"{int(float(i.get_text()))}h" for i in _ax.get_xticklabels
 gp_res = pd.read_csv("data/cele/time_gp_gp_results.tsv", sep="\t", index_col=0)
 
 _ax = ax[4]
-sns.kdeplot(data=gp_res, x="p_value", ax=_ax, common_norm=True)
+sns.histplot(
+    data=gp_res,
+    x="p_value",
+    ax=_ax,
+    stat="probability",
+    binwidth=0.01,
+    binrange=(0, 1),
+)
 _ax.axvline(0.01, ls="--", c="red", alpha=0.3)
 _ax.set_xlabel("p-value")
 
@@ -220,8 +228,9 @@ sns.scatterplot(
     color="#d62728",
 )
 _ax.legend().remove()
-_ax.set_title("k=3")
+_ax.set_title(f"{peak_label(specpeak)}, k=3")
 _ax.set_xlabel("")
+_ax.set_ylabel("norm. acc.")
 
 
 _ax = ax[7]
@@ -246,8 +255,9 @@ sns.scatterplot(
     color="#9467bd",
 )
 _ax.legend().remove()
-_ax.set_title("k=4")
+_ax.set_title(f"{peak_label(specpeak)}, k=4")
 _ax.set_xlabel("")
+_ax.set_ylabel("norm. acc.")
 
 
 _ax = ax[5]
@@ -272,8 +282,9 @@ sns.scatterplot(
     color="#2ca02c",
 )
 _ax.legend(title="Group", frameon=True, facecolor="white", edgecolor="black")
-_ax.set_title("k=2")
+_ax.set_title(f"{peak_label(specpeak)}, k=2")
 _ax.set_xlabel("")
+_ax.set_ylabel("norm. acc.")
 
 
 _ax = ax[8]
@@ -293,9 +304,9 @@ sns.scatterplot(
     color="#7f7f7f",
 )
 _ax.legend().remove()
-_ax.set_title("n.s.")
+_ax.set_title(f"{peak_label(specpeak)}, n.s.")
 _ax.set_xlabel("")
-_ax.set_ylabel(specpeak)
+_ax.set_ylabel("norm. acc.")
 
 
 #################### Labels ##########################
