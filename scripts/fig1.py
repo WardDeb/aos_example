@@ -473,7 +473,7 @@ if True:
     g.ax_heatmap.set_xlabel("Samples", fontsize=12)
     g.ax_heatmap.set_ylabel("Features", fontsize=12)
 
-    g.ax_heatmap.set_title("Likelihood-ratio test", fontsize=18, weight="bold", pad=35)
+    g.ax_heatmap.set_title("Quasi-likelihood F-test", fontsize=18, weight="bold", pad=35)
 
     g.savefig("results/fig1/example_lrt.png", dpi=300)
     g.savefig("results/fig1/example_lrt.pdf", dpi=300)

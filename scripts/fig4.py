@@ -103,6 +103,7 @@ sns.histplot(
 )
 _ax.axvline(0.01, ls="--", c="red", alpha=0.3)
 _ax.set_xlabel("p-value")
+_ax.set_ylabel("Fraction of peaks")
 
 ############################### example 1 #################################
 _ax = ax[2]
@@ -138,7 +139,7 @@ _ax.set_xticklabels(labels)
 
 ############################### example 2 #################################
 _ax = ax[3]
-specpeak = "1|24611662|24612050"
+specpeak = "1|189562664|189563603"
 k = int(gp_res_ktable.loc[specpeak]["k"])
 peak = pd.DataFrame(norm_counts.loc[specpeak])
 peak.columns = ["Accessibility"]

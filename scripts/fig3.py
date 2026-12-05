@@ -56,43 +56,40 @@ _ax = ax0
 _ax.set_title("FRiP scores")
 pal = sns.cubehelix_palette(10, rot=-0.25, light=0.7)
 df = pd.read_csv(
-    "data/cele/fripscores.txt", sep="\t", index_col=None, header=None, comment="#"
+    "data/cele/fripscores.txt", sep="\t", index_col=None, header=0, comment="#"
 )
-df.columns = ["sample", "FRiP"]
-df["treatment"] = [i.split("_")[0] for i in df["sample"]]
-df["time"] = [int(i.split("_")[1].replace("h", "")) for i in df["sample"]]
+df["treatment"] = [i.split("_")[0] for i in df["Sample"]]
+df["time"] = [int(i.split("_")[1].replace("h", "")) for i in df["Sample"]]
 df.sort_values(by=["time", "FRiP"], inplace=True, ascending=True)
 _tdf = df[df["treatment"] == "Auxin"]
 sns.barplot(
     data=_tdf,
-    x="sample",
+    x="Sample",
     y="FRiP",
-    palette=[pca_colors[sample] for sample in _tdf["sample"]],
-    hue="sample",
+    palette=[pca_colors[sample] for sample in _tdf["Sample"]],
+    hue="Sample",
     legend=False,
     ax=_ax,
 )
 
 _ax.set(xlabel="", ylabel="Auxin")
-_ax.set_xticklabels([])
+_ax.set_xticks(np.arange(_tdf["time"].nunique()) * 2 + 0.5, labels=[])
 
 _ax = ax1
 _tdf = df[df["treatment"] == "EtOH"]
 sns.barplot(
     data=_tdf,
-    x="sample",
+    x="Sample",
     y="FRiP",
-    palette=[pca_colors[sample] for sample in _tdf["sample"]],
-    hue="sample",
+    palette=[pca_colors[sample] for sample in _tdf["Sample"]],
+    hue="Sample",
     legend=False,
     ax=_ax,
 )
 _ax.set(xlabel="", ylabel="EtOH")
-labels = [i.split("_")[1] for i in _tdf["sample"]]
-labels = [l if idx % 2 == 0 else "" for idx, l in enumerate(labels)]
-tick_pos = np.arange(len(labels))
-_ax.set_xticks(tick_pos)
-_ax.set_xticklabels(labels)
+times = _tdf["time"].unique()
+_ax.set_xticks(np.arange(len(times)) * 2 + 0.5)
+_ax.set_xticklabels([f"{t}h" for t in times])
 
 # ########################################## PCA  ###############################################################
 _ax = ax2
@@ -168,8 +165,12 @@ for _k in sorted(gp_res_ktable["k"].unique()):
     x_last = float(s.index[-1])
     y_last = s.iloc[-1]
 
-    if _k == 3:
-        y_last += 0.25
+    if _k == 4:
+        y_last -= 0.25
+    if _k == 1:
+        y_last += 0.125
+    if _k == 2:
+        y_last -= 0.125
 
     # colored dot
     _ax.scatter(x_last - 21.62, y_last, color=line.get_color(), s=28, zorder=5)
@@ -203,6 +204,7 @@ sns.histplot(
 )
 _ax.axvline(0.01, ls="--", c="red", alpha=0.3)
 _ax.set_xlabel("p-value")
+_ax.set_ylabel("Fraction of peaks")
 
 ###################################################### fit vs real #######################################################
 _ax = ax[6]
@@ -307,6 +309,9 @@ _ax.legend().remove()
 _ax.set_title(f"{peak_label(specpeak)}, n.s.")
 _ax.set_xlabel("")
 _ax.set_ylabel("norm. acc.")
+
+for _ax in [ax5, ax6, ax7, ax8]:
+    _ax.set_xticks(range(22, 32), labels=[f"{t}h" for t in range(22, 32)])
 
 
 #################### Labels ##########################

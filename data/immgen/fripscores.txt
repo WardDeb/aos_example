@@ -1,12 +1,21 @@
-preT_DN2b_Th_rep1	0.307
-T_8_Th_rep1	0.393
-T_DP_Th_rep1	0.118
-T_4_Th_rep1	0.275
-preT_DN3_Th_rep2	0.231
-preT_DN1_Th_rep2	0.486
-T_DP_Th_rep2	0.087
-preT_DN2b_Th_rep2	0.385
+# id: "frip_scores"
+# section_name: "FRiP scores"
+# description: "Fraction of reads in peaks per sample"
+# format: 'tsv'
+# plot_type: 'bargraph'
+# pconfig:
+#    id: 'frip_bargraph'
+#    ylab: 'FRiP score'
+Sample	FRiP
 T_8_Th_rep2	0.225
-preT_DN3_Th_rep1	0.166
-preT_DN1_Th_rep1	0.549
+preT_DN2b_Th_rep1	0.307
+T_DP_Th_rep1	0.118
 T_4_Th_rep2	0.128
+preT_DN1_Th_rep1	0.549
+preT_DN3_Th_rep1	0.166
+preT_DN2b_Th_rep2	0.385
+T_8_Th_rep1	0.393
+preT_DN1_Th_rep2	0.486
+preT_DN3_Th_rep2	0.231
+T_DP_Th_rep2	0.087
+T_4_Th_rep1	0.275

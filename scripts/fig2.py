@@ -96,16 +96,16 @@ for ax_i, sample, color in zip(inner_axes, samples, pal):
 ax[1].set_title("FRiP scores")
 pal = sns.cubehelix_palette(10, rot=-0.25, light=0.7)
 df = pd.read_csv(
-    "data/immgen/fripscores.txt", sep="\t", index_col=None, header=None, comment="#"
+    "data/immgen/fripscores.txt", sep="\t", index_col=None, header=0, comment="#"
 )
-df.sort_values(by=[1], inplace=True, ascending=False)
+df.sort_values(by="FRiP", inplace=True, ascending=False)
 sns.barplot(
     data=df,
-    x=0,
-    y=1,
-    hue=0,
+    x="Sample",
+    y="FRiP",
+    hue="Sample",
     legend=False,
-    palette=[pca_colors[sample] for sample in df[0]],
+    palette=[pca_colors[sample] for sample in df["Sample"]],
     ax=ax[1],
 )
 ax[1].tick_params(axis="x", labelrotation=90)
@@ -119,7 +119,7 @@ ax[1].set_xticklabels(new_labels)
 ########################################## PCA  ###############################################################
 ax[2].set_title("PCA")
 
-counts = pd.read_csv("data/immgen/counts.tsv", sep="\t")
+counts = pd.read_csv("data/immgen/counts.tsv", sep="\t", low_memory=False)
 counts = counts.drop(columns=["#chr", "start", "end"])
 
 norm = counts / counts.sum(axis=0) * 1e6
@@ -189,12 +189,12 @@ ax[3].legend_.remove()
 
 ########################################## LRT heatmap ###############################################################
 
-lrt = pd.read_csv("data/immgen/celltype_lrt_sig_peaks_kmeans.tsv", sep="\t")
+lrt = pd.read_csv("data/immgen/celltype_lrt_sig_peaks_kmeans.tsv", sep="\t", low_memory=False)
 lrt = lrt[lrt["FDR"] < 1e-10]
 peaks = lrt["peak_id"]
 lrt.index = peaks
 
-counts = pd.read_csv("data/immgen/counts.tsv", sep="\t")
+counts = pd.read_csv("data/immgen/counts.tsv", sep="\t", low_memory=False)
 counts.index = (
     counts["#chr"].astype(str)
     + "|"

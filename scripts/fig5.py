@@ -104,9 +104,9 @@ kcols = {
 
 ax0 = None
 row_k_k = [
-    [0, 0, "k0", "LEF"],
-    [1, 1, "k1", "RUNX"],
-    [2, 2, "k2", "RUNX"],
+    [0, 1, "k1", "LEF"],
+    [1, 2, "k2", "RUNX"],
+    [2, 3, "k3", "RUNX"],
 ]
 
 for rowtup in row_k_k:
@@ -151,7 +151,7 @@ for ix, rowtup in enumerate(row_k_k):
         ymax = max(ymax, max(y))
     row_k_k_minmax.append([row, k, kstr, mot, ymin, ymax])
 
-# k = 3 LEF1
+# k = 0 LEF1
 for cix, timepoint in enumerate(["DN1", "DN2", "DN3", "TDP", "CD4"]):
     row, k, kstr, mot, ymin, ymax = row_k_k_minmax[0]
     _ax = fig.add_subplot(gs_outer[0, cix + 2], frameon=False)
