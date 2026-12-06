@@ -212,3 +212,4 @@ _ship_data.py
 # macos
 *.DS_Store*
 *.ipynb
+_ship_latest.py
