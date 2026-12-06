@@ -25,101 +25,50 @@ def read_benchmarks(_path):
         if i not in rule_renames:
             print(i)
     benchmark_results["rule_name"] = benchmark_results["rule_name"].map(rule_renames)
-    benchmark_results = benchmark_results.sort_values(
-        ["section", "rule_name"], ascending=[True, True]
-    )
-
-    rule_order = benchmark_results["rule_name"].unique()
-
-    benchmark_results["rule_name"] = pd.Categorical(
-        benchmark_results["rule_name"], categories=rule_order, ordered=True
-    )
     return benchmark_results
 
 
-fig, axs = plt.subplots(figsize=(12, 8), nrows=2, ncols=2, constrained_layout=True)
 palette = {
     1: "#ff7f0e",
     2: "#2ca02c",
     3: "#2ca02c",
 }
-
-immgen_benchmarks = read_benchmarks("data/benchmarks/immgen")
-
-ax = axs[0, 0]
-sns.barplot(
-    data=immgen_benchmarks,
-    x="rule_name",
-    hue="section",
-    y="runtime",
-    ax=ax,
-    palette=palette,
+datasets = {"ImmGen": "immgen", "C. elegans": "cele", "ENCODE": "encode"}
+benchmarks = {
+    name: read_benchmarks(f"data/benchmarks/{d}") for name, d in datasets.items()
+}
+# shared x order: union of rules over all datasets
+rule_order = (
+    pd.concat(benchmarks.values())
+    .sort_values(["section", "rule_name"])["rule_name"]
+    .unique()
 )
-ax.set_yscale("log")
-ax.set_xticklabels([])
-ax.set_xlabel("")
-ax.set_ylabel("minutes")
-ax.get_legend().remove()
-ax.set_title("Runtime")
-ax.axhline(y=60, color="red", linestyle="--")
 
-
-ax = axs[0, 1]
-sns.barplot(
-    data=immgen_benchmarks,
-    x="rule_name",
-    hue="section",
-    y="memory",
-    ax=ax,
-    palette=palette,
+fig, axs = plt.subplots(
+    figsize=(12, 12), nrows=3, ncols=2, sharex=True, constrained_layout=True
 )
-ax.set_yscale("log")
-ax.set_xticklabels([])
-ax.set_xlabel("")
-ax.set_ylabel("MiB")
-ax.get_legend().remove()
-ax.set_title("Memory usage")
+for row, (name, df) in enumerate(benchmarks.items()):
+    for col, (y, ylabel) in enumerate([("runtime", "minutes"), ("memory", "MiB")]):
+        ax = axs[row, col]
+        sns.barplot(
+            data=df,
+            x="rule_name",
+            hue="section",
+            y=y,
+            order=rule_order,
+            palette=palette,
+            legend=False,
+            ax=ax,
+        )
+        ax.set_yscale("log")
+        ax.set(xlabel="", ylabel=ylabel)
+    total_h = df["runtime"].sum() / 60
+    axs[row, 0].axhline(y=60, color="red", linestyle="--")
+    axs[row, 0].set_title(f"{name} runtime (summed: {total_h:.1f} h)")
+    axs[row, 1].set_title(f"{name} memory usage")
 
-# CELE
-cele_benchmarks = read_benchmarks("data/benchmarks/cele")
-
-ax = axs[1, 0]
-sns.barplot(
-    data=cele_benchmarks,
-    x="rule_name",
-    hue="section",
-    y="runtime",
-    ax=ax,
-    palette=palette,
-)
-ax.set_yscale("log")
-tick_positions = ax.get_xticks()
-tick_labels = ax.get_xticklabels()
-ax.set_xticks(tick_positions)
-ax.set_xticklabels(tick_labels, rotation=90)
-ax.set_xlabel("")
-ax.set_ylabel("minutes")
-ax.get_legend().remove()
-ax.axhline(y=60, color="red", linestyle="--")
-
-ax = axs[1, 1]
-sns.barplot(
-    data=cele_benchmarks,
-    x="rule_name",
-    hue="section",
-    y="memory",
-    ax=ax,
-    palette=palette,
-)
-ax.set_yscale("log")
-tick_positions = ax.get_xticks()
-tick_labels = ax.get_xticklabels()
-ax.set_xticks(tick_positions)
-ax.set_xticklabels(tick_labels, rotation=90)
-
-ax.set_xlabel("")
-ax.set_ylabel("MiB")
-ax.get_legend().remove()
+for ax in axs[-1]:
+    ax.tick_params(axis="x", labelrotation=90)
 
 Path("results/supplemental/").mkdir(exist_ok=True, parents=True)
 fig.savefig("results/supplemental/supp_figure_2.png", dpi=300)
