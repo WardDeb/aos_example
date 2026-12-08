@@ -64,7 +64,7 @@ for row, (name, df) in enumerate(benchmarks.items()):
         ax.set(xlabel="", ylabel=ylabel)
     total_h = df["runtime"].sum() / 60
     axs[row, 0].axhline(y=60, color="red", linestyle="--")
-    axs[row, 0].set_title(f"{name} runtime (summed: {total_h:.1f} h)")
+    axs[row, 0].set_title(f"{name} runtime (total: {total_h:.1f} h)")
     axs[row, 1].set_title(f"{name} memory usage")
 
 for ax in axs[-1]:
